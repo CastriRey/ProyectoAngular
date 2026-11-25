@@ -2,8 +2,8 @@
 
 <main class="page-main">
   <header class="page-header">
-    <div><h1><i class="bi bi-box-seam" aria-hidden="true"></i> Gestión de Productos</h1><p>Administra el inventario y sus relaciones.</p></div>
-    <button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo producto</button>
+    <div><h1><i class="bi bi-box-seam" aria-hidden="true"></i> Inventario de Productos</h1><p>Gestiona tu inventario y controla el stock disponible.</p></div>
+    <button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo Producto</button>
   </header>
 
   @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
@@ -31,12 +31,14 @@
     </section>
   }
 
-  <section class="product-search-card"><div class="product-search-box"><span class="product-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span><input type="search" placeholder="Buscar por código, nombre, marca o tipo..." [value]="busqueda()" (input)="actualizarBusqueda($event)"></div></section>
+  <section class="product-search-card"><div class="product-search-box"><span class="product-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span><input type="search" placeholder="Buscar por nombre, modelo o ID..." [value]="busqueda()" (input)="actualizarBusqueda($event)"></div></section>
 
-  @if (cargando()) { <section class="content-card empty-state">Cargando productos...</section> } @else {
+  @if (cargando()) { <section class="content-card empty-state">Cargando productos...</section> } @else if (productos().length === 0) {
+    <section class="content-card empty-state product-empty-state"><i class="bi bi-box-seam" aria-hidden="true"></i><h2>No hay productos registrados</h2><p>Empieza agregando productos al inventario</p><button class="button button-primary" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Crear Producto</button></section>
+  } @else {
     <section class="content-card list-card"><div class="table-wrapper"><table class="data-table product-table">
-      <thead><tr><th>Código</th><th>Producto</th><th>Marca</th><th>Tipo</th><th>Precio</th><th>Stock</th><th class="actions-column">Acciones</th></tr></thead>
-      <tbody>@for (producto of productosFiltrados(); track producto.codigo_producto) { <tr><td><strong>{{ producto.codigo_producto }}</strong></td><td><strong>{{ producto.nombre_producto }}</strong><small>{{ producto.modelo_producto || 'Sin modelo' }}</small></td><td>{{ producto.marca_nombre || producto.codigo_marca }}</td><td>{{ producto.tipo_producto_nombre || producto.codigo_tipo_producto }}</td><td>{{ producto.precio_venta_producto | number:'1.2-2' }}</td><td>{{ producto.stock_disponible_producto }}</td><td class="actions-cell">@if (permissionService.puede('/productos/', 'modificar')) { <button class="edit-action" type="button" (click)="editar(producto)" aria-label="Editar producto"><i class="bi bi-pencil-square" aria-hidden="true"></i></button> } @if (permissionService.puede('/productos/', 'eliminar')) { <button class="delete-action" type="button" (click)="eliminar(producto)" aria-label="Eliminar producto"><i class="bi bi-trash" aria-hidden="true"></i></button> }</td></tr> } @empty { <tr><td colspan="7">No hay productos registrados.</td></tr> }</tbody>
+      <thead><tr><th>ID</th><th>Producto</th><th>Marca</th><th>Stock</th><th>Precios</th><th class="text-end">Ganancia</th><th class="actions-column">Acciones</th></tr></thead>
+      <tbody>@for (producto of productosFiltrados(); track producto.codigo_producto) { <tr [class.stock-bajo]="producto.stock_disponible_producto < producto.stock_minimo_producto"><td><span class="prod-codigo">{{ producto.codigo_producto }}</span></td><td><div class="prod-nombre">{{ producto.nombre_producto }}</div><small class="prod-modelo">Modelo: {{ producto.modelo_producto || 'Sin modelo' }}</small></td><td><span class="prod-marca">{{ producto.marca_nombre || producto.codigo_marca }}</span></td><td><div><span class="stock-valor">{{ producto.stock_disponible_producto }}</span>@if (producto.stock_disponible_producto < producto.stock_minimo_producto) { <span class="badge-stock-bajo">Bajo</span> }</div><small class="stock-minimo">Mín: {{ producto.stock_minimo_producto }}</small></td><td><div class="precio-linea"><strong>Venta:</strong><span class="valor">${{ producto.precio_venta_producto | number:'1.0-0' }}</span></div><div class="precio-linea"><strong>Costo:</strong><span class="valor">${{ producto.costo_producto | number:'1.0-0' }}</span></div></td><td class="text-end"><span class="badge-ganancia"><i class="bi bi-arrow-up-right" aria-hidden="true"></i>${{ producto.precio_venta_producto - producto.costo_producto | number:'1.0-0' }}</span></td><td class="actions-cell">@if (permissionService.puede('/productos/', 'modificar')) { <button class="edit-action" type="button" (click)="editar(producto)" aria-label="Editar producto"><i class="bi bi-pencil-square" aria-hidden="true"></i></button> } @if (permissionService.puede('/productos/', 'eliminar')) { <button class="delete-action" type="button" (click)="eliminar(producto)" aria-label="Eliminar producto"><i class="bi bi-trash" aria-hidden="true"></i></button> }</td></tr> } @empty { <tr><td colspan="7">No hay productos que coincidan con la búsqueda.</td></tr> }</tbody>
     </table></div></section>
   }
 </main>

@@ -2,8 +2,8 @@
 
 <main class="page-main services-page">
   <header class="page-header">
-    <div><h1><i class="bi bi-tools" aria-hidden="true"></i> {{ finalizados() ? 'Servicios finalizados' : 'Servicios' }}</h1><p>{{ finalizados() ? 'Consulta los servicios técnicos terminados.' : 'Gestiona los servicios técnicos registrados.' }}</p></div>
-    <div class="services-header-actions"><button class="button button-primary" type="button" (click)="finalizados.set(!finalizados()); cargarDatos()"><i class="bi bi-check2-square" aria-hidden="true"></i> {{ finalizados() ? 'Todos los servicios' : 'Finalizados' }}</button><button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo servicio</button></div>
+    <div><h1><i class="bi bi-tools" aria-hidden="true"></i> {{ finalizados() ? 'Servicios Entregados' : 'Servicios' }}</h1><p>{{ finalizados() ? 'Consulta los servicios técnicos terminados.' : 'Gestiona los servicios técnicos registrados.' }}</p></div>
+    <div class="services-header-actions"><button class="button button-primary" type="button" (click)="finalizados.set(!finalizados()); cargarDatos()"><i class="bi bi-check2-square" aria-hidden="true"></i> {{ finalizados() ? 'Todos los servicios' : 'Entregados' }}</button><button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo servicio</button></div>
   </header>
 
   @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }

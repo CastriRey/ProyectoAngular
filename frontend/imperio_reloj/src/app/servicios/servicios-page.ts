@@ -63,7 +63,12 @@ export class ServiciosPage {
     this.cargando.set(true);
     forkJoin({ servicios: this.service.obtenerServicios(), empleados: this.service.obtenerEmpleados(), tipos: this.service.obtenerTipos(), estados: this.service.obtenerEstados(), relojes: this.service.obtenerRelojes() }).subscribe({
       next: (datos) => {
-        const servicios = this.finalizados() ? datos.servicios.filter((servicio) => servicio.estado_servicio_nombre?.toLowerCase().includes('final') || servicio.estado_servicio_nombre?.toLowerCase().includes('entreg')) : datos.servicios;
+        const servicios = datos.servicios.filter((servicio) => {
+          const estado = servicio.estado_servicio_nombre?.toLowerCase() ?? '';
+          return this.finalizados()
+            ? estado.includes('final') || estado.includes('entreg')
+            : !estado.includes('entreg');
+        });
         this.servicios.set(servicios);
         this.empleados.set(datos.empleados); this.tipos.set(datos.tipos); this.estados.set(datos.estados); this.relojes.set(datos.relojes); this.cargando.set(false);
         const id = this.editandoId();

@@ -32,10 +32,20 @@ export class RelojesClientesPage {
   protected readonly error = signal('');
   protected readonly busqueda = signal('');
   protected readonly clienteSeleccionado = signal<ClienteOption | null>(null);
+  protected readonly clienteFiltroId = signal<number | null>(
+    Number(this.route.snapshot.queryParamMap.get('cliente')) || null,
+  );
+  protected readonly clienteFiltro = computed(() =>
+    this.clientes().find((cliente) => cliente.identificacion_cliente === this.clienteFiltroId()) ?? null,
+  );
   protected readonly relojesFiltrados = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
-    if (!texto) return this.relojes();
-    return this.relojes().filter((reloj) => `${reloj.codigo_reloj_cliente} ${reloj.marca_nombre ?? ''} ${reloj.modelo} ${reloj.descripcion_reloj ?? ''} ${reloj.cliente_nombre ?? ''}`.toLowerCase().includes(texto));
+    const clienteId = this.clienteFiltroId();
+    return this.relojes().filter((reloj) => {
+      if (clienteId !== null && reloj.codigo_cliente !== clienteId) return false;
+      if (!texto) return true;
+      return `${reloj.codigo_reloj_cliente} ${reloj.marca_nombre ?? ''} ${reloj.modelo} ${reloj.descripcion_reloj ?? ''} ${reloj.cliente_nombre ?? ''}`.toLowerCase().includes(texto);
+    });
   });
   protected readonly form = this.formBuilder.nonNullable.group({
     codigo_cliente: [0, [Validators.required, Validators.min(1)]],
@@ -60,6 +70,7 @@ export class RelojesClientesPage {
         this.relojes.set(relojes);
         this.clientes.set(clientes);
         this.marcas.set(marcas);
+        this.clienteFiltroId.set(Number(this.route.snapshot.queryParamMap.get('cliente')) || null);
         this.cargando.set(false);
         const id = Number(this.route.snapshot.paramMap.get('id')) || 0;
         if (id) {
@@ -76,9 +87,9 @@ export class RelojesClientesPage {
   protected actualizarBusqueda(event: Event): void { this.busqueda.set((event.target as HTMLInputElement).value); }
   protected actualizarClienteSeleccionado(): void { this.clienteSeleccionado.set(this.clientes().find((cliente) => cliente.identificacion_cliente === this.form.controls.codigo_cliente.value) ?? null); }
   protected nuevo(clienteId = 0): void { this.editandoId.set(null); this.form.reset({ codigo_cliente: clienteId, codigo_marca: 0, modelo: '', descripcion_reloj: '' }); this.formularioVisible.set(true); void this.router.navigate(['/relojes-clientes/nuevo'], clienteId ? { queryParams: { cliente: clienteId } } : undefined); }
-  protected editar(reloj: RelojCliente): void { this.editandoId.set(reloj.codigo_reloj_cliente); this.form.patchValue({ codigo_cliente: reloj.codigo_cliente, codigo_marca: reloj.codigo_marca, modelo: reloj.modelo, descripcion_reloj: reloj.descripcion_reloj ?? '' }); this.actualizarClienteSeleccionado(); this.formularioVisible.set(true); void this.router.navigate(['/relojes-clientes', reloj.codigo_reloj_cliente, 'editar']); }
+  protected editar(reloj: RelojCliente): void { this.editandoId.set(reloj.codigo_reloj_cliente); this.form.patchValue({ codigo_cliente: reloj.codigo_cliente, codigo_marca: reloj.codigo_marca, modelo: reloj.modelo, descripcion_reloj: reloj.descripcion_reloj ?? '' }); this.actualizarClienteSeleccionado(); this.formularioVisible.set(true); void this.router.navigate(['/relojes-clientes', reloj.codigo_reloj_cliente, 'editar'], this.clienteFiltroId() ? { queryParams: { cliente: this.clienteFiltroId() } } : undefined); }
   private editarPorId(id: number): void { const reloj = this.relojes().find((item) => item.codigo_reloj_cliente === id); if (reloj) this.editar(reloj); else this.editandoId.set(id); }
   protected guardar(): void { if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set(formValidationMessage(this.form)); return; } this.guardando.set(true); const datos = this.form.getRawValue(); const request = this.editandoId() === null ? this.service.crearReloj(datos) : this.service.actualizarReloj(this.editandoId()!, datos); request.subscribe({ next: () => this.cancelar(), error: (respuesta) => { this.error.set(apiErrorMessage(respuesta.error, 'No se pudo guardar el reloj.')); this.guardando.set(false); } }); }
   protected eliminar(reloj: RelojCliente): void { if (!confirm(`¿Eliminar el reloj ${reloj.codigo_reloj_cliente}?`)) return; this.service.eliminarReloj(reloj.codigo_reloj_cliente).subscribe({ next: () => this.cargarDatos(), error: () => this.error.set('No se pudo eliminar el reloj.') }); }
-  protected cancelar(): void { this.formularioVisible.set(false); this.editandoId.set(null); this.guardando.set(false); this.form.reset({ codigo_cliente: 0, codigo_marca: 0, modelo: '', descripcion_reloj: '' }); void this.router.navigate(['/relojes-clientes']); this.cargarDatos(); }
+  protected cancelar(): void { this.formularioVisible.set(false); this.editandoId.set(null); this.guardando.set(false); this.form.reset({ codigo_cliente: 0, codigo_marca: 0, modelo: '', descripcion_reloj: '' }); void this.router.navigate(['/relojes-clientes'], this.clienteFiltroId() ? { queryParams: { cliente: this.clienteFiltroId() } } : undefined); this.cargarDatos(); }
 }

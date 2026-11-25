@@ -35,7 +35,7 @@ export class ProductosPage {
   protected readonly productosFiltrados = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
     if (!texto) return this.productos();
-    return this.productos().filter((producto) => `${producto.codigo_producto} ${producto.nombre_producto} ${producto.marca_nombre ?? ''} ${producto.tipo_producto_nombre ?? ''}`.toLowerCase().includes(texto));
+    return this.productos().filter((producto) => `${producto.codigo_producto} ${producto.nombre_producto} ${producto.modelo_producto ?? ''} ${producto.marca_nombre ?? ''} ${producto.tipo_producto_nombre ?? ''}`.toLowerCase().includes(texto));
   });
   protected readonly form = this.formBuilder.nonNullable.group({
     codigo_producto: [0],
