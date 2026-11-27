@@ -1,3 +1,193 @@
-from django.test import TestCase
+from types import SimpleNamespace
 
-# Create your tests here.
+from django.utils import timezone
+from django.db import IntegrityError, transaction
+from django.test import TestCase
+from rest_framework.test import APIClient, force_authenticate
+
+from .models import (
+	Cliente,
+	DetalleVenta,
+	Empleado,
+	Marca,
+	MetodoPago,
+	Perfil,
+	Permiso,
+	Producto,
+	Rol,
+	Ruta,
+	TipoProducto,
+	Venta,
+)
+from .serializers import ClienteSerializer, PermisoSerializer, VentaSerializer
+
+
+class RelationalIntegrityTests(TestCase):
+	def setUp(self):
+		self.rol = Rol.objects.create(nombre_rol='Administrador')
+		self.perfil = Perfil.objects.create(nombre_perfil='Administrador', codigo_rol=self.rol)
+		self.empleado = Empleado.objects.create(
+			identificacion_empleado=1022143958,
+			nombre_empleado='Prueba',
+			primer_apellido_empleado='Empleado',
+			correo_empleado='empleado@example.com',
+			password='hash',
+			codigo_perfil_empleado=self.perfil,
+		)
+		self.cliente = Cliente.objects.create(
+			identificacion_cliente=900000001,
+			nombre_cliente='Cliente',
+			primer_apellido_cliente='Prueba',
+			identificacion_empleado=self.empleado,
+		)
+
+	def test_employee_with_client_records_cannot_be_deleted(self):
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(is_authenticated=True, perfil=1))
+		response = client.delete(f'/api/empleados/{self.empleado.pk}/')
+
+		self.assertEqual(response.status_code, 400)
+		self.assertIn('registros relacionados', response.data['detail'])
+		self.assertTrue(Empleado.objects.filter(pk=self.empleado.pk).exists())
+
+	def test_cliente_serializer_accepts_and_returns_employee_id(self):
+		serializer = ClienteSerializer(data={
+			'identificacion_cliente': 900000002,
+			'nombre_cliente': 'Otro',
+			'primer_apellido_cliente': 'Cliente',
+			'identificacion_empleado': self.empleado.pk,
+		})
+
+		self.assertTrue(serializer.is_valid(), serializer.errors)
+		cliente = serializer.save()
+
+		self.assertEqual(cliente.identificacion_empleado_id, self.empleado.pk)
+		self.assertEqual(serializer.data['identificacion_empleado'], self.empleado.pk)
+
+	def test_sale_serializer_creates_details_with_foreign_key_ids(self):
+		marca = Marca.objects.create(nombre_marca='Marca')
+		tipo_producto = TipoProducto.objects.create(nombre_tipo_producto='Reloj')
+		producto = Producto.objects.create(
+			nombre_producto='Reloj',
+			codigo_marca=marca,
+			codigo_tipo_producto=tipo_producto,
+			precio_venta_producto='25.00',
+			costo_producto='10.00',
+			garantia_producto=1,
+			stock_disponible_producto=3,
+			stock_minimo_producto=1,
+			controla_stock='S',
+		)
+		metodo_pago = MetodoPago.objects.create(nombre_metodo_pago='Efectivo')
+		serializer = VentaSerializer(data={
+			'identificacion_cliente_venta': self.cliente.pk,
+			'identificacion_empleado_venta': self.empleado.pk,
+			'total_venta': '25.00',
+			'fecha_venta': timezone.now(),
+			'codigo_metodo_pago': metodo_pago.pk,
+			'lineas': [{
+				'codigo_producto': producto.pk,
+				'cantidad_producto': 1,
+				'precio_unitario_producto': '25.00',
+			}],
+		})
+
+		self.assertTrue(serializer.is_valid(), serializer.errors)
+		venta = serializer.save()
+		detalle = DetalleVenta.objects.get(codigo_venta_id=venta.pk)
+
+		self.assertEqual(detalle.codigo_producto_id, producto.pk)
+		self.assertEqual(Producto.objects.get(pk=producto.pk).stock_disponible_producto, 2)
+		self.assertEqual(VentaSerializer(venta).data['identificacion_empleado_venta'], self.empleado.pk)
+
+	def test_permission_exposes_composite_key_as_api_id(self):
+		ruta = Ruta.objects.create(
+			nombre_ruta='Clientes',
+			url_ruta='/clientes/',
+			nodo_ruta='N',
+			orden_ruta=1,
+		)
+		serializer = PermisoSerializer(data={
+			'codigo_perfil_permiso': self.perfil.pk,
+			'codigo_ruta_permiso': ruta.pk,
+			'consultar': 'S',
+			'insertar': 'N',
+			'modificar': 'N',
+			'eliminar': 'N',
+		})
+		self.assertTrue(serializer.is_valid(), serializer.errors)
+		permiso = serializer.save()
+
+		data = PermisoSerializer(permiso).data
+
+		self.assertEqual(permiso.pk, (self.perfil.pk, ruta.pk))
+		self.assertEqual(data['id'], f'{self.perfil.pk}-{ruta.pk}')
+		self.assertEqual(data['codigo_perfil_permiso'], self.perfil.pk)
+		self.assertEqual(data['codigo_ruta_permiso'], ruta.pk)
+
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(is_authenticated=True, perfil=1))
+		response = client.get(f'/api/permisos/{data["id"]}/')
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data['id'], data['id'])
+
+		duplicate = PermisoSerializer(data={
+			'codigo_perfil_permiso': self.perfil.pk,
+			'codigo_ruta_permiso': ruta.pk,
+			'consultar': 'S',
+			'insertar': 'N',
+			'modificar': 'N',
+			'eliminar': 'N',
+		})
+		self.assertFalse(duplicate.is_valid())
+
+		with self.assertRaises(IntegrityError):
+			with transaction.atomic():
+				Permiso.objects.create(
+					codigo_perfil_permiso=self.perfil,
+					codigo_ruta_permiso=ruta,
+					consultar='S',
+					insertar='N',
+					modificar='N',
+					eliminar='N',
+				)
+
+	def test_permission_update_can_change_composite_key(self):
+		ruta_original = Ruta.objects.create(
+			nombre_ruta='Clientes',
+			url_ruta='/clientes/',
+			nodo_ruta='N',
+			orden_ruta=1,
+		)
+		ruta_nueva = Ruta.objects.create(
+			nombre_ruta='Productos',
+			url_ruta='/productos/',
+			nodo_ruta='N',
+			orden_ruta=2,
+		)
+		permiso = Permiso.objects.create(
+			codigo_perfil_permiso=self.perfil,
+			codigo_ruta_permiso=ruta_original,
+			consultar='S',
+			insertar='N',
+			modificar='N',
+			eliminar='N',
+		)
+		serializer = PermisoSerializer(
+			permiso,
+			data={
+				'codigo_perfil_permiso': self.perfil.pk,
+				'codigo_ruta_permiso': ruta_nueva.pk,
+				'consultar': 'S',
+				'insertar': 'N',
+				'modificar': 'N',
+				'eliminar': 'N',
+			},
+		)
+
+		self.assertTrue(serializer.is_valid(), serializer.errors)
+		actualizado = serializer.save()
+
+		self.assertFalse(Permiso.objects.filter(pk=(self.perfil.pk, ruta_original.pk)).exists())
+		self.assertTrue(Permiso.objects.filter(pk=(self.perfil.pk, ruta_nueva.pk)).exists())
+		self.assertEqual(actualizado.pk, (self.perfil.pk, ruta_nueva.pk))

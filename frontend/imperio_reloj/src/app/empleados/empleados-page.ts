@@ -121,7 +121,7 @@ export class EmpleadosPage {
     if (!confirm(`¿Eliminar a ${empleado.nombre_empleado} ${empleado.primer_apellido_empleado}?`)) return;
     this.service.eliminarEmpleado(empleado.identificacion_empleado).subscribe({
       next: () => this.cargarEmpleados(),
-      error: () => this.error.set('No se pudo eliminar el empleado.'),
+      error: (respuesta) => this.error.set(apiErrorMessage(respuesta.error, 'No se pudo eliminar el empleado.')),
     });
   }
 

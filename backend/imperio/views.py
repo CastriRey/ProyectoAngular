@@ -1,6 +1,9 @@
+from django.db.models.deletion import ProtectedError
+from django.shortcuts import get_object_or_404
 from django.contrib.auth.hashers import check_password
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -56,7 +59,7 @@ def login_empleado(request):
 
 	# RefreshToken genera un token corto de acceso y otro de renovación.
 	refresh = RefreshToken.for_user(empleado)
-	refresh['perfil'] = empleado.codigo_perfil_empleado
+	refresh['perfil'] = empleado.codigo_perfil_empleado_id
 	return Response({
 		'mensaje': 'Login exitoso',
 		'empleado': {
@@ -64,7 +67,7 @@ def login_empleado(request):
 			'nombre': empleado.nombre_empleado,
 			'primer_apellido': empleado.primer_apellido_empleado,
 			'correo': empleado.correo_empleado,
-			'perfil': empleado.codigo_perfil_empleado,
+			'perfil': empleado.codigo_perfil_empleado_id,
 		},
 		'access': str(refresh.access_token),
 		'refresh': str(refresh),
@@ -80,7 +83,7 @@ def mis_permisos(request):
 
 	permisos = {}
 	for permiso in Permiso.objects.filter(codigo_perfil_permiso=perfil):
-		ruta = Ruta.objects.filter(codigo_ruta=permiso.codigo_ruta_permiso).first()
+		ruta = Ruta.objects.filter(codigo_ruta=permiso.codigo_ruta_permiso_id).first()
 		if ruta:
 			permisos[ruta.url_ruta] = {
 				'consultar': permiso.consultar.strip().upper(),
@@ -91,76 +94,102 @@ def mis_permisos(request):
 	return Response({'perfil': perfil, 'acceso_total': False, 'permisos': permisos})
 
 
-class ClienteViewSet(viewsets.ModelViewSet):
+class ProtectedDeleteModelViewSet(viewsets.ModelViewSet):
+	def perform_destroy(self, instance):
+		try:
+			instance.delete()
+		except ProtectedError as error:
+			raise ValidationError(
+				{'detail': 'No se puede eliminar este registro porque tiene registros relacionados.'}
+			) from error
+
+
+class ClienteViewSet(ProtectedDeleteModelViewSet):
 	queryset = Cliente.objects.all().order_by('identificacion_cliente')
 	serializer_class = ClienteSerializer
 
 
-class EmpleadoViewSet(viewsets.ModelViewSet):
+class EmpleadoViewSet(ProtectedDeleteModelViewSet):
 	queryset = Empleado.objects.all().order_by('identificacion_empleado')
 	serializer_class = EmpleadoSerializer
 
 
-class RolViewSet(viewsets.ModelViewSet):
+class RolViewSet(ProtectedDeleteModelViewSet):
 	queryset = Rol.objects.all().order_by('codigo_rol')
 	serializer_class = RolSerializer
 
 
-class PerfilViewSet(viewsets.ModelViewSet):
+class PerfilViewSet(ProtectedDeleteModelViewSet):
 	queryset = Perfil.objects.all().order_by('codigo_perfil')
 	serializer_class = PerfilSerializer
 
 
-class RutaViewSet(viewsets.ModelViewSet):
+class RutaViewSet(ProtectedDeleteModelViewSet):
 	queryset = Ruta.objects.all().order_by('codigo_ruta')
 	serializer_class = RutaSerializer
 
 
-class PermisoViewSet(viewsets.ModelViewSet):
-	queryset = Permiso.objects.all().order_by('codigo_perfil_permiso', 'codigo_ruta_permiso')
+class PermisoViewSet(ProtectedDeleteModelViewSet):
+	queryset = Permiso.objects.all().order_by('codigo_perfil_permiso_id', 'codigo_ruta_permiso_id')
 	serializer_class = PermisoSerializer
+	lookup_value_regex = r'\d+-\d+'
+
+	def get_object(self):
+		lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+		lookup_value = self.kwargs.get(lookup_url_kwarg)
+		try:
+			perfil_id, ruta_id = (int(value) for value in lookup_value.split('-', 1))
+		except (AttributeError, ValueError) as error:
+			raise NotFound('El identificador del permiso no es válido.') from error
+		permiso = get_object_or_404(
+			self.get_queryset(),
+			codigo_perfil_permiso_id=perfil_id,
+			codigo_ruta_permiso_id=ruta_id,
+		)
+		self.check_object_permissions(self.request, permiso)
+		return permiso
 
 
-class MarcaViewSet(viewsets.ModelViewSet):
+class MarcaViewSet(ProtectedDeleteModelViewSet):
 	queryset = Marca.objects.all().order_by('codigo_marca')
 	serializer_class = MarcaSerializer
 
 
-class MetodoPagoViewSet(viewsets.ModelViewSet):
+class MetodoPagoViewSet(ProtectedDeleteModelViewSet):
 	queryset = MetodoPago.objects.all().order_by('codigo_metodo_pago')
 	serializer_class = MetodoPagoSerializer
 
 
-class TipoServicioViewSet(viewsets.ModelViewSet):
+class TipoServicioViewSet(ProtectedDeleteModelViewSet):
 	queryset = TipoServicio.objects.all().order_by('codigo_tipo_servicio')
 	serializer_class = TipoServicioSerializer
 
 
-class EstadoServicioViewSet(viewsets.ModelViewSet):
+class EstadoServicioViewSet(ProtectedDeleteModelViewSet):
 	queryset = EstadoServicio.objects.all().order_by('codigo_estado_servicio')
 	serializer_class = EstadoServicioSerializer
 
 
-class TipoProductoViewSet(viewsets.ModelViewSet):
+class TipoProductoViewSet(ProtectedDeleteModelViewSet):
 	queryset = TipoProducto.objects.all().order_by('codigo_tipo_producto')
 	serializer_class = TipoProductoSerializer
 
 
-class ProductoViewSet(viewsets.ModelViewSet):
+class ProductoViewSet(ProtectedDeleteModelViewSet):
 	queryset = Producto.objects.all().order_by('codigo_producto')
 	serializer_class = ProductoSerializer
 
 
-class VentaViewSet(viewsets.ModelViewSet):
+class VentaViewSet(ProtectedDeleteModelViewSet):
 	queryset = Venta.objects.all().order_by('-fecha_venta', '-codigo_venta')
 	serializer_class = VentaSerializer
 
 
-class RelojClienteViewSet(viewsets.ModelViewSet):
+class RelojClienteViewSet(ProtectedDeleteModelViewSet):
 	queryset = RelojCliente.objects.all().order_by('codigo_reloj_cliente')
 	serializer_class = RelojClienteSerializer
 
 
-class ServicioViewSet(viewsets.ModelViewSet):
+class ServicioViewSet(ProtectedDeleteModelViewSet):
 	queryset = Servicio.objects.all().order_by('-fecha_servicio', '-codigo_servicio')
 	serializer_class = ServicioSerializer

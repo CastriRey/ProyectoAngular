@@ -3,37 +3,121 @@
 </header>
 
 <section class="factura-container">
-  <form class="sales-form" [formGroup]="form" (ngSubmit)="completarVenta.emit()">
+  <form class="sales-form" [formGroup]="form" (ngSubmit)="solicitarConfirmacionVenta()">
+    @if (error) { <p class="alert" role="alert">{{ error }}</p> }
+
     <section class="legacy-sales-card">
       <div class="legacy-section-header"><i class="bi bi-person" aria-hidden="true"></i> 1. Identificar Cliente</div>
       <div class="legacy-section-body">
-        <label for="cliente-venta">Identificación del Cliente *</label><select id="cliente-venta" formControlName="identificacion_cliente_venta" (change)="clienteChange.emit()"><option [ngValue]="0">Selecciona un cliente</option>@for (cliente of clientes; track cliente.identificacion_cliente) { <option [ngValue]="cliente.identificacion_cliente">{{ cliente.identificacion_cliente }} - {{ cliente.nombre_cliente }} {{ cliente.primer_apellido_cliente }}</option> }</select>
-        <small>Selecciona el cliente registrado para la venta.</small>
-        @if (form.controls['identificacion_cliente_venta'].value > 0) { @for (cliente of clientes; track cliente.identificacion_cliente) { @if (cliente.identificacion_cliente === form.controls['identificacion_cliente_venta'].value) { <div class="cliente-info activo"><strong>Nombre:</strong> {{ cliente.nombre_cliente }} {{ cliente.primer_apellido_cliente }} <span><strong>Email:</strong> {{ cliente.correo_cliente || 'N/A' }}</span><span><strong>Teléfono:</strong> {{ cliente.telefono_cliente || 'N/A' }}</span></div> } } }
+        <div class="client-search-wrapper" [class.autocomplete-open]="mostrarClientes()" (focusout)="cerrarDropdownCliente($event)">
+          <label for="cliente-venta">Identificación del Cliente *</label>
+          <div class="client-search-input">
+            <input id="cliente-venta" type="text" [value]="busquedaCliente()" (input)="actualizarBusquedaCliente($event)" (focus)="abrirBusquedaClientes()" (keydown.enter)="$event.preventDefault(); abrirBusquedaClientes()" placeholder="Ej: 1234567890 o nombre del cliente" autocomplete="off" aria-describedby="cliente-busqueda-ayuda">
+            <button type="button" class="button button-success" (click)="abrirBusquedaClientes()"><i class="bi bi-search" aria-hidden="true"></i> Buscar</button>
+          </div>
+          <small id="cliente-busqueda-ayuda">Busca por cédula, documento o nombre del cliente.</small>
+          @if (mostrarClientes()) {
+            <ul class="sales-autocomplete-list" aria-label="Clientes encontrados">
+              @for (cliente of clientesCoincidentes(); track cliente.identificacion_cliente) {
+                <li><button type="button" class="sales-autocomplete-option" (click)="seleccionarCliente(cliente)"><strong>{{ cliente.identificacion_cliente }} - {{ cliente.nombre_cliente }} {{ cliente.primer_apellido_cliente }}</strong><small>{{ cliente.correo_cliente || 'Sin correo' }}</small></button></li>
+              } @empty {
+                <li class="sales-autocomplete-empty" role="status">{{ busquedaCliente().trim() ? 'No se encontraron clientes.' : 'No hay clientes registrados.' }}</li>
+              }
+            </ul>
+          }
+        </div>
+        @if (clienteSeleccionado(); as cliente) {
+          <div class="cliente-info activo"><div><strong>Nombre</strong><p>{{ cliente.nombre_cliente }} {{ cliente.primer_apellido_cliente }} {{ cliente.segundo_apellido_cliente || '' }}</p></div><div><strong>Email</strong><p class="mono">{{ cliente.correo_cliente || 'N/A' }}</p></div><div><strong>Teléfono</strong><p class="mono">{{ cliente.telefono_cliente || 'N/A' }}</p></div></div>
+        }
+        <input type="hidden" formControlName="identificacion_cliente_venta">
         <input type="hidden" formControlName="identificacion_empleado_venta">
       </div>
     </section>
 
     <section class="legacy-sales-card">
       <div class="legacy-section-header"><i class="bi bi-tools" aria-hidden="true"></i> 2. Servicios Relacionados (Finalizados)</div>
-      <div class="legacy-section-body"><p class="legacy-muted">Selecciona los servicios finalizados del cliente que deseas agregar a esta venta. Al completar la venta pasarán a estado entregado.</p>@if (serviciosFinalizados.length === 0) { <p class="legacy-muted">No hay servicios finalizados disponibles para este cliente.</p> } @else { <div class="services-sale-table"><table><thead><tr><th></th><th>Código</th><th>Modelo</th><th>Tipo</th><th>Descripción</th><th>Fecha</th></tr></thead><tbody>@for (servicio of serviciosFinalizados; track servicio.codigo_servicio) { <tr><td><input type="checkbox" [checked]="serviciosSeleccionados.includes(servicio.codigo_servicio)" (change)="servicioChange.emit({ id: servicio.codigo_servicio, event: $event })"></td><td>{{ servicio.codigo_servicio }}</td><td>{{ servicio.reloj_cliente_nombre }}</td><td>{{ servicio.tipo_servicio_nombre }}</td><td>{{ servicio.descripcion_falla }}</td><td>{{ servicio.fecha_servicio | date:'dd/MM/yyyy' }}</td></tr> }</tbody></table></div> }</div>
+      <div class="legacy-section-body">
+        <p class="legacy-muted">Selecciona los servicios finalizados del cliente que deseas agregar a esta venta. Al completar la venta pasarán a estado entregado.</p>
+        @if (serviciosFinalizados.length === 0) {
+          <p class="legacy-empty-message"><i class="bi bi-inbox" aria-hidden="true"></i> No hay servicios finalizados disponibles para este cliente.</p>
+        } @else {
+          <div class="services-sale-table"><table><thead><tr><th></th><th>Código</th><th>Cliente</th><th>Modelo</th><th>Descripción</th><th>Fecha</th></tr></thead><tbody>
+            @for (servicio of serviciosFinalizados; track servicio.codigo_servicio) {
+              <tr><td><input type="checkbox" [checked]="serviciosSeleccionados.includes(servicio.codigo_servicio)" (change)="servicioChange.emit({ id: servicio.codigo_servicio, event: $event })" [attr.aria-label]="'Agregar servicio ' + servicio.codigo_servicio"></td><td><span class="codigo-mono">{{ servicio.codigo_servicio }}</span></td><td>{{ servicio.cliente_nombre || 'Cliente' }}</td><td>{{ servicio.reloj_cliente_nombre || 'Reloj' }}</td><td>{{ servicio.descripcion_falla }}</td><td><span class="codigo-mono">{{ servicio.fecha_servicio | date:'dd/MM/yyyy HH:mm' }}</span></td></tr>
+            }
+          </tbody></table></div>
+        }
+      </div>
     </section>
 
     <section class="legacy-sales-card">
       <div class="legacy-section-header"><i class="bi bi-box-seam" aria-hidden="true"></i> 3. Agregar Productos</div>
       <div class="legacy-section-body">
-        <label for="producto-venta">Buscar Producto (por código o nombre) *</label>
-        <select id="producto-venta" class="legacy-product-select" formControlName="codigo_producto" (change)="productoChange.emit()"><option [ngValue]="0">Escribe o selecciona un producto...</option>@for (producto of productos; track producto.codigo_producto) { <option [ngValue]="producto.codigo_producto">{{ producto.codigo_producto }} - {{ producto.nombre_producto }} | {{ producto.marca_nombre || 'Sin marca' }} | ${{ producto.precio_venta_producto | number:'1.2-2' }}</option> }</select>
-        <div class="legacy-product-add"><label for="cantidad-venta">Cantidad</label><input id="cantidad-venta" type="number" min="1" formControlName="cantidad_producto" (input)="cantidadChange.emit($event)"><button class="button button-success" type="button" [disabled]="stockInsuficiente()" (click)="agregarProducto.emit()"><i class="bi bi-cart-plus" aria-hidden="true"></i> Agregar producto</button></div>
-        @if (productoSeleccionado) { @if (productoSeleccionado.controla_stock === 'S') { <p class="stock-hint" [class.stock-error]="stockInsuficiente()">Stock disponible para agregar: <strong>{{ stockRestante() }}</strong> unidad(es).</p> } @else { <p class="stock-hint">Este producto no controla inventario.</p> } }
+        <div class="product-search-wrapper" [class.autocomplete-open]="mostrarProductos()" (focusout)="cerrarDropdownProducto($event)">
+          <label for="producto-venta">Buscar Producto (por código o nombre) *</label>
+          <div class="product-search-input">
+            <input id="producto-venta" type="text" [value]="busquedaProducto()" (input)="actualizarBusquedaProducto($event)" (focus)="abrirBusquedaProductos()" (keydown.enter)="$event.preventDefault(); abrirBusquedaProductos()" placeholder="Ej: 101 o Reloj Rolex..." autocomplete="off" aria-describedby="producto-busqueda-ayuda">
+            <span class="product-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
+          </div>
+          <small id="producto-busqueda-ayuda">Escribe el código, nombre, marca o modelo y selecciona un producto.</small>
+          @if (mostrarProductos()) {
+            <ul class="sales-autocomplete-list" aria-label="Productos encontrados">
+              @for (producto of productosCoincidentes(); track producto.codigo_producto) {
+                <li><button type="button" class="sales-autocomplete-option product-autocomplete-option" (click)="seleccionarProducto(producto)"><span><strong>{{ producto.codigo_producto }} - {{ producto.nombre_producto }}</strong><small>{{ producto.marca_nombre || 'Sin marca' }} {{ producto.modelo_producto || '' }}</small></span><span class="product-option-meta"><strong>${{ producto.precio_venta_producto | number:'1.2-2' }}</strong><small>Stock: {{ producto.stock_disponible_producto }}</small></span></button></li>
+              } @empty {
+                <li class="sales-autocomplete-empty" role="status">{{ busquedaProducto().trim() ? 'No se encontraron productos.' : 'No hay productos registrados.' }}</li>
+              }
+            </ul>
+          }
+        </div>
+        <p class="legacy-muted">Selecciona un producto de las sugerencias para agregar una unidad. Podrás ajustar la cantidad en el resumen.</p>
       </div>
     </section>
 
     <section class="legacy-sales-card sales-lines">
       <div class="legacy-section-header"><i class="bi bi-receipt" aria-hidden="true"></i> 4. Resumen de la Factura</div>
-      <div class="legacy-section-body">@if (lineas.length === 0) { <p class="empty-lines">Aún no has agregado productos.</p> } @else { <div class="table-wrapper"><table class="data-table"><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead><tbody>@for (linea of lineas; track linea.codigo_producto) { <tr><td>{{ linea.nombre_producto }}</td><td>${{ linea.precio_unitario_producto | number:'1.2-2' }}</td><td>{{ linea.cantidad_producto }}</td><td>${{ linea.precio_unitario_producto * linea.cantidad_producto | number:'1.2-2' }}</td><td><button class="delete-action" type="button" (click)="quitarProducto.emit(linea)" aria-label="Quitar producto"><i class="bi bi-trash" aria-hidden="true"></i></button></td></tr> }</tbody></table></div> }<div class="sales-total">Total: <strong>${{ total | number:'1.2-2' }}</strong></div></div>
+      <div class="legacy-section-body">
+        @if (lineas.length === 0) { <p class="legacy-empty-message"><i class="bi bi-inbox" aria-hidden="true"></i> No hay productos agregados aún.</p> }
+        @else {
+          <div class="table-wrapper sales-lines-table"><table><thead><tr><th>Código</th><th>Producto</th><th class="text-end">Precio Unitario</th><th class="text-center">Cantidad</th><th class="text-end">Subtotal</th><th></th></tr></thead><tbody>
+            @for (linea of lineas; track linea.codigo_producto) {
+              <tr><td><span class="codigo-mono">{{ linea.codigo_producto }}</span></td><td><strong>{{ linea.nombre_producto }}</strong><small>{{ productoDeLinea(linea)?.marca_nombre || '' }}</small></td><td class="text-end"><span class="precio-mono">${{ linea.precio_unitario_producto | number:'1.2-2' }}</span></td><td class="text-center"><input class="cantidad-input" type="number" min="1" [max]="maximoStock(linea)" [value]="linea.cantidad_producto" (change)="cantidadLineaChange.emit({ id: linea.codigo_producto, event: $event })" [attr.aria-label]="'Cantidad de ' + linea.nombre_producto"></td><td class="text-end"><strong class="sales-line-subtotal">${{ linea.precio_unitario_producto * linea.cantidad_producto | number:'1.2-2' }}</strong></td><td class="text-center"><button type="button" class="delete-action" (click)="quitarProducto.emit(linea)" [attr.aria-label]="'Eliminar ' + linea.nombre_producto"><i class="bi bi-trash" aria-hidden="true"></i></button></td></tr>
+            }
+          </tbody></table></div>
+        }
+        <div class="sales-totals"><div><strong>Subtotal</strong><span>${{ total | number:'1.2-2' }}</span></div><div class="sales-total"><strong>Total de la venta</strong><span>${{ total | number:'1.2-2' }}</span></div></div>
+      </div>
     </section>
-    <section class="legacy-sales-card payment-card"><div class="legacy-section-header"><i class="bi bi-credit-card" aria-hidden="true"></i> 5. Método de Pago</div><div class="legacy-section-body"><label for="metodo-venta">Selecciona el método de pago *</label><select id="metodo-venta" formControlName="codigo_metodo_pago"><option [ngValue]="0">Selecciona un método de pago</option>@for (metodo of metodosPago; track metodo.codigo_metodo_pago) { <option [ngValue]="metodo.codigo_metodo_pago">{{ metodo.nombre_metodo_pago }}</option> }</select></div></section>
-    <div class="form-actions"><button class="button button-success" type="submit" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Completar venta' }}</button><button class="button button-secondary" type="button" (click)="cancelar.emit()">Cancelar</button><span class="sales-submit-status" role="status" aria-live="polite">{{ guardando ? 'Enviando venta y detalle...' : error }}</span></div>
+
+    <section class="legacy-sales-card payment-card">
+      <div class="legacy-section-header"><i class="bi bi-credit-card" aria-hidden="true"></i> 5. Método de Pago</div>
+      <div class="legacy-section-body"><label for="metodo-venta">Selecciona el método de pago *</label><select id="metodo-venta" formControlName="codigo_metodo_pago"><option [ngValue]="0">Selecciona un método de pago</option>@for (metodo of metodosPago; track metodo.codigo_metodo_pago) { <option [ngValue]="metodo.codigo_metodo_pago">{{ metodo.nombre_metodo_pago }}</option> }</select></div>
+    </section>
+
+    <div class="form-actions"><button class="button button-success" type="submit" [disabled]="guardando"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ guardando ? 'Guardando...' : 'Completar Venta' }}</button><button class="button button-secondary" type="button" (click)="cancelar.emit()"><i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar</button><span class="sales-submit-status" role="status" aria-live="polite">{{ guardando ? 'Enviando venta y detalle...' : '' }}</span></div>
   </form>
 </section>
+
+@if (confirmacionVisible) {
+  <div class="sales-confirmation-backdrop" (click)="cancelarConfirmacion.emit()">
+    <section class="sales-confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmar-venta-titulo" (click)="$event.stopPropagation()">
+      <header class="sales-confirmation-header"><h2 id="confirmar-venta-titulo"><i class="bi bi-check-circle" aria-hidden="true"></i> Confirmar venta</h2><button type="button" (click)="cancelarConfirmacion.emit()" aria-label="Cerrar confirmación"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+      <div class="sales-confirmation-body">
+        <p class="legacy-muted">Revisa la información antes de completar la compra.</p>
+        <div class="sales-confirmation-meta"><div><span>Cliente</span><strong>{{ clienteSeleccionado()?.nombre_cliente }} {{ clienteSeleccionado()?.primer_apellido_cliente }}</strong></div><div><span>Método de pago</span><strong>{{ metodoPagoSeleccionado() }}</strong></div></div>
+        <h3>Productos</h3>
+        <div class="table-wrapper sales-confirmation-table"><table><thead><tr><th>Producto</th><th class="text-center">Cantidad</th><th class="text-end">Precio</th><th class="text-end">Subtotal</th></tr></thead><tbody>
+          @for (linea of lineas; track linea.codigo_producto) { <tr><td>{{ linea.nombre_producto }}</td><td class="text-center">{{ linea.cantidad_producto }}</td><td class="text-end">${{ linea.precio_unitario_producto | number:'1.2-2' }}</td><td class="text-end">${{ linea.precio_unitario_producto * linea.cantidad_producto | number:'1.2-2' }}</td> }
+          @empty { <tr><td colspan="4">No hay productos en esta venta.</td></tr> }
+        </tbody></table></div>
+        @if (servicioSeleccionadoParaConfirmar().length > 0) {
+          <h3>Servicios relacionados</h3>
+          <ul class="sales-confirmation-services">@for (servicio of servicioSeleccionadoParaConfirmar(); track servicio.codigo_servicio) { <li>{{ servicio.codigo_servicio }} - {{ servicio.cliente_nombre }} - {{ servicio.reloj_cliente_nombre }}</li> }</ul>
+        }
+        @if (error) { <p class="alert" role="alert">{{ error }}</p> }
+        <div class="sales-confirmation-total"><strong>Total de la venta</strong><span>${{ total | number:'1.2-2' }}</span></div>
+      </div>
+      <footer class="sales-confirmation-actions"><button type="button" class="button button-secondary" (click)="cancelarConfirmacion.emit()"><i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar</button><button type="button" class="button button-success" [disabled]="guardando" (click)="completarVenta.emit()"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ guardando ? 'Guardando...' : 'Confirmar compra' }}</button></footer>
+    </section>
+  </div>
+}

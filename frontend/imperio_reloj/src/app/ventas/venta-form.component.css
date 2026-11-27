@@ -1,1 +1,43 @@
 :host { display: block; }
+.product-search-icon { display: flex; width: 48px; flex: 0 0 48px; align-items: center; justify-content: center; border-radius: 0 6px 6px 0; background: #212529; color: #fff; }
+.client-search-wrapper > small, .product-search-wrapper > small { display: block; margin-top: 6px; color: #6c757d; font-size: .78rem; font-style: italic; }
+.legacy-empty-message { padding: 12px 14px; color: #6c757d; font-size: .88rem; font-style: italic; }
+.legacy-empty-message { margin: 8px 0 0; padding: 0; }
+.legacy-empty-message i { margin-right: 5px; }
+.services-sale-table input[type=checkbox] { width: 18px; height: 18px; accent-color: #198754; }
+.cliente-info strong { display: block; margin-bottom: 3px; color: #6c757d; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+.cliente-info p { margin: 0; color: #212529; font-size: .9rem; }
+.cliente-info .mono, .codigo-mono, .precio-mono { font-family: monospace; }
+.sales-lines-table { overflow-x: auto; }
+.sales-lines-table table { min-width: 690px; }
+.sales-lines-table th { background: #f8f9fa; color: #495057; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.sales-lines-table td { border-bottom: 1px solid #e9ecef; }
+.sales-lines-table td strong, .sales-lines-table td small { display: block; }
+.sales-lines-table td small { margin-top: 3px; color: #6c757d; font-size: .8rem; }
+.cantidad-input { width: 85px !important; min-height: 36px !important; padding: 5px 8px !important; font-family: monospace !important; text-align: center; }
+.sales-line-subtotal { color: #198754; font-family: monospace; white-space: nowrap; }
+.sales-totals { max-width: 390px; margin: 16px 0 0 auto; }
+.sales-totals > div { display: flex; justify-content: space-between; padding: 5px 0; color: #334155; }
+.sales-totals .sales-total { margin: 5px 0 0; padding-top: 12px; border-top: 2px solid #212529; color: #166534; font-size: 1.15rem; }
+.sales-totals .sales-total span { font-size: 1.3rem; font-weight: 700; }
+.sales-confirmation-backdrop { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(15, 23, 42, .62); }
+.sales-confirmation-dialog { display: flex; width: min(900px, 100%); max-height: min(90vh, 900px); flex-direction: column; overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.28); }
+.sales-confirmation-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: #198754; color: #fff; }
+.sales-confirmation-header h2 { margin: 0; font-size: 1.15rem; }
+.sales-confirmation-header h2 i { margin-right: 7px; }
+.sales-confirmation-header button { border: 0; background: transparent; color: #fff; font-size: 1rem; cursor: pointer; }
+.sales-confirmation-body { padding: 18px; overflow-y: auto; }
+.sales-confirmation-meta { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; margin: 18px 0 22px; }
+.sales-confirmation-meta span { display: block; margin-bottom: 4px; color: #6c757d; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.sales-confirmation-meta strong { color: #212529; }
+.sales-confirmation-body h3 { margin: 16px 0 8px; color: #495057; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.sales-confirmation-table { border: 1px solid #dee2e6; border-radius: 8px; }
+.sales-confirmation-table table { width: 100%; min-width: 550px; border-collapse: collapse; }
+.sales-confirmation-table th, .sales-confirmation-table td { padding: 9px 11px; border-bottom: 1px solid #e9ecef; }
+.sales-confirmation-table th { background: #f8f9fa; color: #495057; font-size: .78rem; }
+.sales-confirmation-services { margin: 0; padding-left: 20px; color: #495057; }
+.sales-confirmation-total { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid #dee2e6; font-size: 1.1rem; }
+.sales-confirmation-total span { color: #198754; font-size: 1.4rem; font-weight: 700; }
+.sales-confirmation-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px; border-top: 1px solid #e9ecef; }
+.sales-form button:disabled { cursor: not-allowed; opacity: .6; }
+@media (max-width: 760px) { .cliente-info, .sales-confirmation-meta { grid-template-columns: 1fr; } .form-actions { align-items: stretch; flex-direction: column; } .sales-confirmation-actions { flex-direction: column-reverse; } }

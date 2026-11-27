@@ -19,7 +19,7 @@ export interface Ruta {
 }
 
 export interface Permiso {
-  id?: number;
+  id?: string;
   codigo_perfil_permiso: number;
   codigo_ruta_permiso: number;
   consultar: 'S' | 'N';

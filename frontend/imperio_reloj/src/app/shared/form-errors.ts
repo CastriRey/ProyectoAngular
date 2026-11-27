@@ -27,10 +27,16 @@ const FIELD_LABELS: Record<string, string> = {
   codigo_ruta_permiso: 'Ruta',
 };
 
+const SELECTION_VALIDATION_MESSAGES: Record<string, string> = {
+  identificacion_cliente_venta: 'No se ha seleccionado un cliente.',
+  identificacion_empleado_venta: 'No se ha seleccionado un empleado para esta venta.',
+  codigo_metodo_pago: 'No se ha seleccionado un método de pago.',
+};
+
 export function formValidationMessage(form: FormGroup): string {
   const errors = Object.entries(form.controls)
     .filter(([, control]) => control.invalid && (control.touched || control.dirty))
-    .map(([name, control]) => `${FIELD_LABELS[name] ?? name}: ${controlMessage(control)}`);
+    .map(([name, control]) => `${FIELD_LABELS[name] ?? name}: ${controlMessage(control, name)}`);
   return errors.join(' | ') || 'Revisa los campos obligatorios.';
 }
 
@@ -43,7 +49,9 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   return details || fallback;
 }
 
-function controlMessage(control: AbstractControl): string {
+function controlMessage(control: AbstractControl, name: string): string {
+  const selectionMessage = SELECTION_VALIDATION_MESSAGES[name];
+  if (selectionMessage && (control.hasError('required') || control.hasError('min'))) return selectionMessage;
   if (control.hasError('required')) return 'Este campo es obligatorio.';
   if (control.hasError('email')) return 'Escribe un correo válido.';
   if (control.hasError('min')) return 'El valor debe ser mayor que cero.';

@@ -26,7 +26,7 @@ export class PermisosPage {
   protected readonly rutas = signal<Ruta[]>([]);
   protected readonly error = signal('');
   protected readonly formularioVisible = signal(false);
-  protected readonly editandoId = signal<number | null>(null);
+  protected readonly editandoId = signal<string | null>(null);
   protected readonly guardando = signal(false);
   protected readonly busqueda = signal('');
   protected readonly permisosFiltrados = () => {
@@ -51,7 +51,7 @@ export class PermisosPage {
     const id = this.route.snapshot.paramMap.get('id');
     if (this.route.snapshot.url[0]?.path === 'nuevo' || id) {
       this.formularioVisible.set(true);
-      if (id) this.editar(Number(id));
+      if (id) this.editar(id);
     }
   }
 
@@ -78,9 +78,9 @@ export class PermisosPage {
     void this.router.navigate(['/seguridad/permisos/nuevo']);
   }
 
-  protected editar(permisoOrId: Permiso | number): void {
-    const id = typeof permisoOrId === 'number' ? permisoOrId : permisoOrId.id;
-    const permiso = typeof permisoOrId === 'number' ? this.permisos().find((item) => item.id === id) : permisoOrId;
+  protected editar(permisoOrId: Permiso | string): void {
+    const id = typeof permisoOrId === 'string' ? permisoOrId : permisoOrId.id;
+    const permiso = typeof permisoOrId === 'string' ? this.permisos().find((item) => item.id === id) : permisoOrId;
     if (id === undefined || !permiso) return;
     this.editandoId.set(id);
     this.form.patchValue(permiso);

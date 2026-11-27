@@ -22,8 +22,7 @@ class EmpleadoSerializer(serializers.ModelSerializer):
 
 	def get_perfil_nombre(self, empleado):
 		# Mostramos el nombre del perfil para evitar otra petición desde Angular.
-		perfil = Perfil.objects.filter(codigo_perfil=empleado.codigo_perfil_empleado).first()
-		return perfil.nombre_perfil if perfil else f'Perfil {empleado.codigo_perfil_empleado}'
+		return empleado.codigo_perfil_empleado.nombre_perfil
 
 	def create(self, validated_data):
 		# El hash evita guardar contraseñas legibles en PostgreSQL.
@@ -60,9 +59,68 @@ class RutaSerializer(serializers.ModelSerializer):
 
 
 class PermisoSerializer(serializers.ModelSerializer):
+	id = serializers.SerializerMethodField()
+
 	class Meta:
 		model = Permiso
-		fields = '__all__'
+		fields = (
+			'id',
+			'codigo_perfil_permiso',
+			'codigo_ruta_permiso',
+			'consultar',
+			'insertar',
+			'modificar',
+			'eliminar',
+		)
+		read_only_fields = ('id',)
+
+	def get_id(self, permiso):
+		return f'{permiso.codigo_perfil_permiso_id}-{permiso.codigo_ruta_permiso_id}'
+
+	def validate(self, attrs):
+		perfil = attrs.get(
+			'codigo_perfil_permiso',
+			getattr(self.instance, 'codigo_perfil_permiso', None),
+		)
+		ruta = attrs.get(
+			'codigo_ruta_permiso',
+			getattr(self.instance, 'codigo_ruta_permiso', None),
+		)
+		if perfil is None or ruta is None:
+			return attrs
+
+		existing = Permiso.objects.filter(
+			codigo_perfil_permiso=perfil,
+			codigo_ruta_permiso=ruta,
+		)
+		if self.instance is not None:
+			existing = existing.exclude(pk=self.instance.pk)
+		if existing.exists():
+			raise serializers.ValidationError(
+				{'codigo_ruta_permiso': 'Ya existe un permiso para este perfil y esta ruta.'}
+			)
+		return attrs
+
+	@transaction.atomic
+	def update(self, instance, validated_data):
+		perfil = validated_data.get('codigo_perfil_permiso', instance.codigo_perfil_permiso)
+		ruta = validated_data.get('codigo_ruta_permiso', instance.codigo_ruta_permiso)
+		if (perfil.pk, ruta.pk) == instance.pk:
+			return super().update(instance, validated_data)
+
+		values = {
+			field: validated_data.get(field, getattr(instance, field))
+			for field in (
+				'codigo_perfil_permiso',
+				'codigo_ruta_permiso',
+				'consultar',
+				'insertar',
+				'modificar',
+				'eliminar',
+			)
+		}
+		instance.delete()
+		return Permiso.objects.create(**values)
 
 
 class MarcaSerializer(serializers.ModelSerializer):
@@ -105,12 +163,10 @@ class ProductoSerializer(serializers.ModelSerializer):
 		read_only_fields = ('marca_nombre', 'tipo_producto_nombre')
 
 	def get_marca_nombre(self, producto):
-		marca = Marca.objects.filter(codigo_marca=producto.codigo_marca).first()
-		return marca.nombre_marca if marca else f'Marca {producto.codigo_marca}'
+		return producto.codigo_marca.nombre_marca
 
 	def get_tipo_producto_nombre(self, producto):
-		tipo = TipoProducto.objects.filter(codigo_tipo_producto=producto.codigo_tipo_producto).first()
-		return tipo.nombre_tipo_producto if tipo else f'Tipo {producto.codigo_tipo_producto}'
+		return producto.codigo_tipo_producto.nombre_tipo_producto
 
 
 class DetalleVentaSerializer(serializers.ModelSerializer):
@@ -122,8 +178,7 @@ class DetalleVentaSerializer(serializers.ModelSerializer):
 		read_only_fields = ('producto_nombre',)
 
 	def get_producto_nombre(self, detalle):
-		producto = Producto.objects.filter(codigo_producto=detalle.codigo_producto).first()
-		return producto.nombre_producto if producto else f'Producto {detalle.codigo_producto}'
+		return detalle.codigo_producto.nombre_producto
 
 
 class VentaSerializer(serializers.ModelSerializer):
@@ -147,33 +202,32 @@ class VentaSerializer(serializers.ModelSerializer):
 	def get_servicios_relacionados(self, venta):
 		servicios = []
 		for servicio in Servicio.objects.filter(codigo_detalle_venta=venta.codigo_venta).order_by('codigo_servicio'):
-			tipo = TipoServicio.objects.filter(codigo_tipo_servicio=servicio.codigo_tipo_servicio).first()
-			estado = EstadoServicio.objects.filter(codigo_estado_servicio=servicio.codigo_estado_servicio).first()
-			reloj = RelojCliente.objects.filter(codigo_reloj_cliente=servicio.codigo_reloj_cliente).first()
+			tipo = servicio.codigo_tipo_servicio
+			estado = servicio.codigo_estado_servicio
+			reloj = servicio.codigo_reloj_cliente
 			servicios.append({
 				'codigo_servicio': servicio.codigo_servicio,
-				'codigo_tipo_servicio': servicio.codigo_tipo_servicio,
-				'codigo_estado_servicio': servicio.codigo_estado_servicio,
-				'codigo_reloj_cliente': servicio.codigo_reloj_cliente,
+				'codigo_tipo_servicio': servicio.codigo_tipo_servicio_id,
+				'codigo_estado_servicio': servicio.codigo_estado_servicio_id,
+				'codigo_reloj_cliente': servicio.codigo_reloj_cliente_id,
 				'fecha_servicio': servicio.fecha_servicio,
 				'descripcion_falla': servicio.descripcion_falla,
-				'tipo_servicio_nombre': tipo.nombre_tipo_servicio if tipo else 'N/A',
-				'estado_servicio_nombre': estado.nombre_estado_reparacion if estado else 'N/A',
-				'reloj_cliente_nombre': reloj.modelo if reloj else 'N/A',
+				'tipo_servicio_nombre': tipo.nombre_tipo_servicio,
+				'estado_servicio_nombre': estado.nombre_estado_reparacion,
+				'reloj_cliente_nombre': reloj.modelo,
 			})
 		return servicios
 
 	def get_cliente_nombre(self, venta):
-		cliente = Cliente.objects.filter(identificacion_cliente=venta.identificacion_cliente_venta).first()
-		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}' if cliente else f'Cliente {venta.identificacion_cliente_venta}'
+		cliente = venta.identificacion_cliente_venta
+		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}'
 
 	def get_empleado_nombre(self, venta):
-		empleado = Empleado.objects.filter(identificacion_empleado=venta.identificacion_empleado_venta).first()
-		return f'{empleado.nombre_empleado} {empleado.primer_apellido_empleado}' if empleado else f'Empleado {venta.identificacion_empleado_venta}'
+		empleado = venta.identificacion_empleado_venta
+		return f'{empleado.nombre_empleado} {empleado.primer_apellido_empleado}'
 
 	def get_metodo_pago_nombre(self, venta):
-		metodo = MetodoPago.objects.filter(codigo_metodo_pago=venta.codigo_metodo_pago).first()
-		return metodo.nombre_metodo_pago if metodo else f'Método {venta.codigo_metodo_pago}'
+		return venta.codigo_metodo_pago.nombre_metodo_pago
 
 	def create(self, validated_data):
 		lineas = validated_data.pop('lineas', [])
@@ -211,7 +265,13 @@ class VentaSerializer(serializers.ModelSerializer):
 
 			venta = Venta.objects.create(**validated_data)
 			for linea in lineas:
-				DetalleVenta.objects.create(codigo_venta=venta.codigo_venta, **linea)
+				datos_linea = dict(linea)
+				producto_id = int(datos_linea.pop('codigo_producto'))
+				DetalleVenta.objects.create(
+					codigo_venta_id=venta.codigo_venta,
+					codigo_producto_id=producto_id,
+					**datos_linea,
+				)
 			for producto_id, cantidad in cantidades.items():
 				producto = productos[producto_id]
 				if producto.controla_stock == 'S':
@@ -222,9 +282,9 @@ class VentaSerializer(serializers.ModelSerializer):
 			for servicio_id in servicios:
 				servicio = Servicio.objects.filter(codigo_servicio=servicio_id, codigo_estado_servicio__in=estados_finales).first()
 				if servicio:
-					servicio.codigo_detalle_venta = venta.codigo_venta
+					servicio.codigo_detalle_venta_id = venta.codigo_venta
 					if estado_entregado:
-						servicio.codigo_estado_servicio = estado_entregado.codigo_estado_servicio
+						servicio.codigo_estado_servicio_id = estado_entregado.codigo_estado_servicio
 					servicio.save(update_fields=('codigo_detalle_venta', 'codigo_estado_servicio'))
 		return venta
 
@@ -239,12 +299,11 @@ class RelojClienteSerializer(serializers.ModelSerializer):
 		read_only_fields = ('cliente_nombre', 'marca_nombre')
 
 	def get_cliente_nombre(self, reloj):
-		cliente = Cliente.objects.filter(identificacion_cliente=reloj.codigo_cliente).first()
-		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}' if cliente else f'Cliente {reloj.codigo_cliente}'
+		cliente = reloj.codigo_cliente
+		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}'
 
 	def get_marca_nombre(self, reloj):
-		marca = Marca.objects.filter(codigo_marca=reloj.codigo_marca).first()
-		return marca.nombre_marca if marca else f'Marca {reloj.codigo_marca}'
+		return reloj.codigo_marca.nombre_marca
 
 
 class ServicioSerializer(serializers.ModelSerializer):
@@ -261,27 +320,22 @@ class ServicioSerializer(serializers.ModelSerializer):
 		read_only_fields = ('cliente_id', 'tecnico_nombre', 'tipo_servicio_nombre', 'estado_servicio_nombre', 'reloj_cliente_nombre', 'cliente_nombre')
 
 	def get_cliente_id(self, servicio):
-		reloj = RelojCliente.objects.filter(codigo_reloj_cliente=servicio.codigo_reloj_cliente).first()
-		return reloj.codigo_cliente if reloj else None
+		return servicio.codigo_reloj_cliente.codigo_cliente_id
 
 	def get_tecnico_nombre(self, servicio):
-		empleado = Empleado.objects.filter(identificacion_empleado=servicio.codigo_tecnico).first()
-		return f'{empleado.nombre_empleado} {empleado.primer_apellido_empleado}' if empleado else f'Técnico {servicio.codigo_tecnico}'
+		empleado = servicio.codigo_tecnico
+		return f'{empleado.nombre_empleado} {empleado.primer_apellido_empleado}'
 
 	def get_tipo_servicio_nombre(self, servicio):
-		tipo = TipoServicio.objects.filter(codigo_tipo_servicio=servicio.codigo_tipo_servicio).first()
-		return tipo.nombre_tipo_servicio if tipo else f'Tipo {servicio.codigo_tipo_servicio}'
+		return servicio.codigo_tipo_servicio.nombre_tipo_servicio
 
 	def get_estado_servicio_nombre(self, servicio):
-		estado = EstadoServicio.objects.filter(codigo_estado_servicio=servicio.codigo_estado_servicio).first()
-		return estado.nombre_estado_reparacion if estado else f'Estado {servicio.codigo_estado_servicio}'
+		return servicio.codigo_estado_servicio.nombre_estado_reparacion
 
 	def get_reloj_cliente_nombre(self, servicio):
-		reloj = RelojCliente.objects.filter(codigo_reloj_cliente=servicio.codigo_reloj_cliente).first()
-		marca = Marca.objects.filter(codigo_marca=reloj.codigo_marca).first() if reloj else None
-		return f'{reloj.codigo_reloj_cliente} - {marca.nombre_marca if marca else "Reloj"} {reloj.modelo if reloj else ""}'
+		reloj = servicio.codigo_reloj_cliente
+		return f'{reloj.codigo_reloj_cliente} - {reloj.codigo_marca.nombre_marca} {reloj.modelo}'
 
 	def get_cliente_nombre(self, servicio):
-		reloj = RelojCliente.objects.filter(codigo_reloj_cliente=servicio.codigo_reloj_cliente).first()
-		cliente = Cliente.objects.filter(identificacion_cliente=reloj.codigo_cliente).first() if reloj else None
-		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}' if cliente else 'Cliente no disponible'
+		cliente = servicio.codigo_reloj_cliente.codigo_cliente
+		return f'{cliente.nombre_cliente} {cliente.primer_apellido_cliente}'

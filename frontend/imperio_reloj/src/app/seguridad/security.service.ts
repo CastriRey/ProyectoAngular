@@ -27,6 +27,6 @@ export class SecurityService {
 
   permisos(): Observable<Permiso[]> { return this.http.get<Permiso[]>(`${this.apiUrl}/permisos/`); }
   crearPermiso(data: Omit<Permiso, 'id'>): Observable<Permiso> { return this.http.post<Permiso>(`${this.apiUrl}/permisos/`, data); }
-  actualizarPermiso(id: number, data: Omit<Permiso, 'id'>): Observable<Permiso> { return this.http.put<Permiso>(`${this.apiUrl}/permisos/${id}/`, data); }
-  eliminarPermiso(id: number): Observable<void> { return this.http.delete<void>(`${this.apiUrl}/permisos/${id}/`); }
+  actualizarPermiso(id: string, data: Omit<Permiso, 'id'>): Observable<Permiso> { return this.http.put<Permiso>(`${this.apiUrl}/permisos/${id}/`, data); }
+  eliminarPermiso(id: string): Observable<void> { return this.http.delete<void>(`${this.apiUrl}/permisos/${id}/`); }
 }

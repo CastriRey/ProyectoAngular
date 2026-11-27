@@ -57,7 +57,7 @@ class Perfil(UppercaseModel):
 	codigo_perfil = models.AutoField(primary_key=True)
 	nombre_perfil = models.CharField(max_length=50)
 	# Se mantiene como entero en esta primera etapa para respetar los datos existentes.
-	codigo_rol = models.IntegerField()
+	codigo_rol = models.ForeignKey(Rol, db_column='codigo_rol', on_delete=models.PROTECT)
 
 	class Meta:
 		db_table = 'perfiles'
@@ -74,8 +74,11 @@ class Empleado(UppercaseModel):
 	direccion_empleado = models.CharField(max_length=100, blank=True, null=True)
 	# Se almacena un hash; nunca la contraseña escrita directamente.
 	password = models.CharField(max_length=200, db_column='hash_contrasena_empleado')
-	# Se mantiene como entero hasta migrar también la carga inicial de perfiles.
-	codigo_perfil_empleado = models.BigIntegerField()
+	codigo_perfil_empleado = models.ForeignKey(
+		Perfil,
+		db_column='codigo_perfil_empleado',
+		on_delete=models.PROTECT,
+	)
 
 	class Meta:
 		db_table = 'empleados'
@@ -96,7 +99,11 @@ class Cliente(UppercaseModel):
 	telefono_cliente = models.CharField(max_length=20, blank=True, null=True)
 	fecha_registro_cliente = models.DateTimeField(default=timezone.now)
 	# Identifica al empleado que registró o atiende al cliente.
-	identificacion_empleado = models.BigIntegerField()
+	identificacion_empleado = models.ForeignKey(
+		Empleado,
+		db_column='identificacion_empleado',
+		on_delete=models.PROTECT,
+	)
 	comentarios = models.CharField(max_length=150, blank=True, null=True)
 
 	class Meta:
@@ -112,7 +119,13 @@ class Ruta(UppercaseModel):
 	nombre_ruta = models.CharField(max_length=50)
 	url_ruta = models.CharField(max_length=200)
 	nodo_ruta = models.CharField(max_length=1)
-	padre_ruta = models.IntegerField(blank=True, null=True)
+	padre_ruta = models.ForeignKey(
+		'self',
+		db_column='padre_ruta',
+		blank=True,
+		null=True,
+		on_delete=models.PROTECT,
+	)
 	orden_ruta = models.IntegerField()
 
 	class Meta:
@@ -126,8 +139,17 @@ class Ruta(UppercaseModel):
 
 class Permiso(UppercaseModel):
 	# La clave compuesta identifica un permiso por perfil y por ruta.
-	codigo_perfil_permiso = models.BigIntegerField()
-	codigo_ruta_permiso = models.BigIntegerField()
+	codigo_perfil_permiso = models.ForeignKey(
+		Perfil,
+		db_column='codigo_perfil_permiso',
+		on_delete=models.PROTECT,
+	)
+	codigo_ruta_permiso = models.ForeignKey(
+		Ruta,
+		db_column='codigo_ruta_permiso',
+		on_delete=models.PROTECT,
+	)
+	pk = models.CompositePrimaryKey('codigo_perfil_permiso_id', 'codigo_ruta_permiso_id')
 	consultar = models.CharField(max_length=1)
 	insertar = models.CharField(max_length=1)
 	modificar = models.CharField(max_length=1)
@@ -135,12 +157,6 @@ class Permiso(UppercaseModel):
 
 	class Meta:
 		db_table = 'permisos'
-		constraints = [
-			models.UniqueConstraint(
-				fields=('codigo_perfil_permiso', 'codigo_ruta_permiso'),
-				name='uq_permisos_perfil_ruta',
-			),
-		]
 
 
 class Marca(UppercaseModel):
@@ -165,8 +181,12 @@ class Producto(UppercaseModel):
 	# Artículo que puede venderse y, opcionalmente, controlar inventario.
 	codigo_producto = models.AutoField(primary_key=True)
 	nombre_producto = models.CharField(max_length=40)
-	codigo_marca = models.BigIntegerField()
-	codigo_tipo_producto = models.BigIntegerField()
+	codigo_marca = models.ForeignKey(Marca, db_column='codigo_marca', on_delete=models.PROTECT)
+	codigo_tipo_producto = models.ForeignKey(
+		TipoProducto,
+		db_column='codigo_tipo_producto',
+		on_delete=models.PROTECT,
+	)
 	modelo_producto = models.CharField(max_length=15, blank=True, null=True)
 	precio_venta_producto = models.DecimalField(max_digits=10, decimal_places=2)
 	costo_producto = models.DecimalField(max_digits=10, decimal_places=2)
@@ -199,11 +219,23 @@ class MetodoPago(UppercaseModel):
 class Venta(UppercaseModel):
 	# Cabecera de una factura: cliente, empleado, fecha, total y pago.
 	codigo_venta = models.AutoField(primary_key=True)
-	identificacion_cliente_venta = models.BigIntegerField()
-	identificacion_empleado_venta = models.BigIntegerField()
+	identificacion_cliente_venta = models.ForeignKey(
+		Cliente,
+		db_column='identificacion_cliente_venta',
+		on_delete=models.PROTECT,
+	)
+	identificacion_empleado_venta = models.ForeignKey(
+		Empleado,
+		db_column='identificacion_empleado_venta',
+		on_delete=models.PROTECT,
+	)
 	total_venta = models.DecimalField(max_digits=10, decimal_places=2)
 	fecha_venta = models.DateTimeField()
-	codigo_metodo_pago = models.BigIntegerField()
+	codigo_metodo_pago = models.ForeignKey(
+		MetodoPago,
+		db_column='codigo_metodo_pago',
+		on_delete=models.PROTECT,
+	)
 
 	class Meta:
 		db_table = 'ventas'
@@ -212,8 +244,12 @@ class Venta(UppercaseModel):
 class DetalleVenta(UppercaseModel):
 	# Línea individual de una venta: producto, cantidad y precio aplicado.
 	codigo_detalle_venta = models.AutoField(primary_key=True)
-	codigo_venta = models.BigIntegerField()
-	codigo_producto = models.BigIntegerField()
+	codigo_venta = models.ForeignKey(Venta, db_column='codigo_venta', on_delete=models.PROTECT)
+	codigo_producto = models.ForeignKey(
+		Producto,
+		db_column='codigo_producto',
+		on_delete=models.PROTECT,
+	)
 	cantidad_producto = models.IntegerField()
 	precio_unitario_producto = models.DecimalField(max_digits=10, decimal_places=2)
 
@@ -242,8 +278,12 @@ class EstadoServicio(UppercaseModel):
 class RelojCliente(UppercaseModel):
 	# Reloj propiedad de un cliente que puede entrar a servicio técnico.
 	codigo_reloj_cliente = models.AutoField(primary_key=True)
-	codigo_cliente = models.BigIntegerField()
-	codigo_marca = models.BigIntegerField()
+	codigo_cliente = models.ForeignKey(
+		Cliente,
+		db_column='codigo_cliente',
+		on_delete=models.PROTECT,
+	)
+	codigo_marca = models.ForeignKey(Marca, db_column='codigo_marca', on_delete=models.PROTECT)
 	modelo = models.CharField(max_length=15)
 	descripcion_reloj = models.CharField(max_length=200, blank=True, null=True)
 
@@ -254,11 +294,33 @@ class RelojCliente(UppercaseModel):
 class Servicio(UppercaseModel):
 	# Orden de reparación asociada a un reloj y a un técnico.
 	codigo_servicio = models.AutoField(primary_key=True)
-	codigo_tecnico = models.BigIntegerField()
-	codigo_tipo_servicio = models.BigIntegerField()
-	codigo_estado_servicio = models.BigIntegerField()
-	codigo_reloj_cliente = models.BigIntegerField()
-	codigo_detalle_venta = models.BigIntegerField(blank=True, null=True)
+	codigo_tecnico = models.ForeignKey(
+		Empleado,
+		db_column='codigo_tecnico',
+		on_delete=models.PROTECT,
+	)
+	codigo_tipo_servicio = models.ForeignKey(
+		TipoServicio,
+		db_column='codigo_tipo_servicio',
+		on_delete=models.PROTECT,
+	)
+	codigo_estado_servicio = models.ForeignKey(
+		EstadoServicio,
+		db_column='codigo_estado_servicio',
+		on_delete=models.PROTECT,
+	)
+	codigo_reloj_cliente = models.ForeignKey(
+		RelojCliente,
+		db_column='codigo_reloj_cliente',
+		on_delete=models.PROTECT,
+	)
+	codigo_detalle_venta = models.ForeignKey(
+		DetalleVenta,
+		db_column='codigo_detalle_venta',
+		blank=True,
+		null=True,
+		on_delete=models.PROTECT,
+	)
 	fecha_servicio = models.DateTimeField()
 	descripcion_falla = models.CharField(max_length=500)
 
