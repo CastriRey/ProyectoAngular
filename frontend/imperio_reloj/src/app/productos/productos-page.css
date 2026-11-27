@@ -5,6 +5,7 @@
 .product-form input, .product-form select, .product-form textarea { width: 100%; box-sizing: border-box; min-height: 46px; padding: 11px 13px; border: 1px solid #d7dee8; border-radius: 10px; outline: none; background: #f8fafc; color: #1e293b; font: inherit; }
 .product-form textarea { resize: vertical; }
 .product-form input:focus, .product-form select:focus, .product-form textarea:focus { border-color: #2563eb; background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.13); }
+.product-form input:disabled { background: #eef2f7; color: #64748b; cursor: not-allowed; }
 .product-form > div { display: flex; grid-column: 1 / -1; gap: 10px; margin-top: 6px; padding-top: 18px; border-top: 1px solid #eef2f7; }
 .product-search-card { padding: 14px 16px; }
 .product-search-box { display: flex; align-items: center; min-height: 50px; border: 1px solid #d9dee7; border-radius: 10px; overflow: hidden; background: #fff; }

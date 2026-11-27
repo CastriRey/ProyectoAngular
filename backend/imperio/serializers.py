@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth.hashers import make_password
@@ -190,13 +191,21 @@ class ProductoSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = Producto
 		fields = '__all__'
-		read_only_fields = ('marca_nombre', 'tipo_producto_nombre')
+		read_only_fields = ('marca_nombre', 'tipo_producto_nombre', 'ultima_actualizacion_producto')
 
 	def get_marca_nombre(self, producto):
 		return producto.codigo_marca.nombre_marca
 
 	def get_tipo_producto_nombre(self, producto):
 		return producto.codigo_tipo_producto.nombre_tipo_producto
+
+	def create(self, validated_data):
+		validated_data['ultima_actualizacion_producto'] = timezone.now()
+		return super().create(validated_data)
+
+	def update(self, instance, validated_data):
+		validated_data['ultima_actualizacion_producto'] = timezone.now()
+		return super().update(instance, validated_data)
 
 
 class DetalleVentaSerializer(serializers.ModelSerializer):
@@ -306,6 +315,7 @@ class VentaSerializer(serializers.ModelSerializer):
 				producto = productos[producto_id]
 				if producto.controla_stock == 'S':
 					producto.stock_disponible_producto -= cantidad
+					producto.ultima_actualizacion_producto = timezone.now()
 					producto.save(update_fields=('stock_disponible_producto', 'ultima_actualizacion_producto'))
 			estado_entregado = EstadoServicio.objects.filter(nombre_estado_reparacion__icontains='ENTREG').first()
 			estados_finales = EstadoServicio.objects.filter(nombre_estado_reparacion__icontains='FINAL').values('codigo_estado_servicio')

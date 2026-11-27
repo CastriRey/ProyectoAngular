@@ -54,6 +54,7 @@ export class ProductosPage {
   });
 
   constructor() {
+    this.form.controls.ultima_actualizacion_producto.disable();
     this.cargarDatos();
     const id = this.route.snapshot.paramMap.get('id');
     if (this.route.snapshot.url[0]?.path === 'nuevo') this.nuevo();
@@ -83,7 +84,7 @@ export class ProductosPage {
 
   protected nuevo(): void {
     this.editandoId.set(null);
-    this.form.reset({ codigo_producto: 0, nombre_producto: '', codigo_marca: 0, codigo_tipo_producto: 0, modelo_producto: '', precio_venta_producto: 0, costo_producto: 0, garantia_producto: 0, descripcion_producto: '', stock_disponible_producto: 0, stock_minimo_producto: 0, controla_stock: 'S', ultima_actualizacion_producto: '' });
+    this.form.reset({ codigo_producto: 0, nombre_producto: '', codigo_marca: 0, codigo_tipo_producto: 0, modelo_producto: '', precio_venta_producto: 0, costo_producto: 0, garantia_producto: 0, descripcion_producto: '', stock_disponible_producto: 0, stock_minimo_producto: 0, controla_stock: 'S', ultima_actualizacion_producto: this.formatoFechaLocal(new Date()) });
     this.formularioVisible.set(true);
     void this.router.navigate(['/productos/nuevo']);
   }
@@ -96,15 +97,40 @@ export class ProductosPage {
   }
 
   private cargarEnFormulario(producto: Producto): void {
-    this.form.patchValue({ ...producto, modelo_producto: producto.modelo_producto ?? '', descripcion_producto: producto.descripcion_producto ?? '', ultima_actualizacion_producto: producto.ultima_actualizacion_producto ? producto.ultima_actualizacion_producto.slice(0, 16) : '' });
+    this.form.patchValue({
+      ...producto,
+      modelo_producto: producto.modelo_producto ?? '',
+      descripcion_producto: producto.descripcion_producto ?? '',
+      ultima_actualizacion_producto: producto.ultima_actualizacion_producto
+        ? this.formatoFechaLocal(new Date(producto.ultima_actualizacion_producto))
+        : '',
+    });
   }
 
   protected guardar(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set(formValidationMessage(this.form)); return; }
     this.guardando.set(true);
-    const datos = this.form.getRawValue();
+    const formulario = this.form.getRawValue();
+    const datos = {
+      nombre_producto: formulario.nombre_producto,
+      codigo_marca: formulario.codigo_marca,
+      codigo_tipo_producto: formulario.codigo_tipo_producto,
+      modelo_producto: formulario.modelo_producto,
+      precio_venta_producto: formulario.precio_venta_producto,
+      costo_producto: formulario.costo_producto,
+      garantia_producto: formulario.garantia_producto,
+      descripcion_producto: formulario.descripcion_producto,
+      stock_disponible_producto: formulario.stock_disponible_producto,
+      stock_minimo_producto: formulario.stock_minimo_producto,
+      controla_stock: formulario.controla_stock,
+    };
     const request = this.editandoId() === null ? this.service.crearProducto(datos) : this.service.actualizarProducto(this.editandoId()!, datos);
     request.subscribe({ next: () => this.cancelar(), error: (respuesta) => { this.error.set(apiErrorMessage(respuesta.error, 'No se pudo guardar el producto.')); this.guardando.set(false); } });
+  }
+
+  private formatoFechaLocal(fecha: Date): string {
+    const fechaLocal = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000);
+    return fechaLocal.toISOString().slice(0, 16);
   }
 
   protected eliminar(producto: Producto): void {

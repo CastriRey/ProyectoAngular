@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password
+from django.utils.dateparse import parse_datetime
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -140,6 +141,54 @@ class RelationalIntegrityTests(TestCase):
 		servicio.refresh_from_db()
 		self.assertEqual(servicio.descripcion_falla, 'FALLA ORIGINAL')
 
+	def test_product_timestamp_is_automatic_and_read_only(self):
+		marca = Marca.objects.create(nombre_marca='Marca')
+		tipo = TipoProducto.objects.create(nombre_tipo_producto='Reloj')
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(
+			id=self.empleado.pk,
+			is_authenticated=True,
+			perfil=1,
+		))
+		injected_timestamp = '2000-01-01T00:00:00Z'
+		antes_de_crear = timezone.now()
+
+		response = client.post('/api/productos/', {
+			'nombre_producto': 'Producto',
+			'codigo_marca': marca.pk,
+			'codigo_tipo_producto': tipo.pk,
+			'precio_venta_producto': '20.00',
+			'costo_producto': '10.00',
+			'garantia_producto': 1,
+			'stock_disponible_producto': 10,
+			'stock_minimo_producto': 1,
+			'controla_stock': 'S',
+			'ultima_actualizacion_producto': injected_timestamp,
+		}, format='json')
+
+		self.assertEqual(response.status_code, 201, response.data)
+		fecha_creacion = parse_datetime(response.data['ultima_actualizacion_producto'])
+		self.assertIsNotNone(fecha_creacion)
+		self.assertGreaterEqual(fecha_creacion, antes_de_crear)
+		self.assertLessEqual(fecha_creacion, timezone.now())
+		producto = Producto.objects.get(pk=response.data['codigo_producto'])
+		fecha_antigua = timezone.now() - timedelta(days=1)
+		Producto.objects.filter(pk=producto.pk).update(ultima_actualizacion_producto=fecha_antigua)
+
+		response = client.patch(
+			f'/api/productos/{producto.pk}/',
+			{
+				'nombre_producto': 'Actualizado',
+				'ultima_actualizacion_producto': injected_timestamp,
+			},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		producto.refresh_from_db()
+		self.assertGreater(producto.ultima_actualizacion_producto, fecha_antigua)
+		self.assertNotEqual(producto.ultima_actualizacion_producto.isoformat(), injected_timestamp)
+
 	def test_blank_password_preserves_existing_and_nonblank_changes_it(self):
 		password_anterior = self.empleado.password
 		sin_cambio = EmpleadoSerializer(
@@ -220,6 +269,7 @@ class RelationalIntegrityTests(TestCase):
 
 		self.assertEqual(detalle.codigo_producto_id, producto.pk)
 		self.assertEqual(Producto.objects.get(pk=producto.pk).stock_disponible_producto, 2)
+		self.assertIsNotNone(Producto.objects.get(pk=producto.pk).ultima_actualizacion_producto)
 		self.assertEqual(VentaSerializer(venta).data['identificacion_empleado_venta'], self.empleado.pk)
 
 	def test_permission_exposes_composite_key_as_api_id(self):
