@@ -13,11 +13,11 @@ export class ClientesService {
     return this.http.get<Cliente[]>(this.apiUrl);
   }
 
-  crearCliente(cliente: Omit<Cliente, 'fecha_registro_cliente'>): Observable<Cliente> {
+  crearCliente(cliente: Omit<Cliente, 'fecha_registro_cliente' | 'identificacion_empleado'>): Observable<Cliente> {
     return this.http.post<Cliente>(this.apiUrl, cliente);
   }
 
-  actualizarCliente(id: number, cliente: Partial<Cliente>): Observable<Cliente> {
+  actualizarCliente(id: number, cliente: Partial<Omit<Cliente, 'fecha_registro_cliente' | 'identificacion_empleado'>>): Observable<Cliente> {
     return this.http.put<Cliente>(`${this.apiUrl}${id}/`, cliente);
   }
 

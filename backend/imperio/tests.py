@@ -1,10 +1,13 @@
 from types import SimpleNamespace
+from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APIClient, force_authenticate
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from .models import (
 	Cliente,
@@ -20,7 +23,7 @@ from .models import (
 	TipoProducto,
 	Venta,
 )
-from .serializers import ClienteSerializer, EmpleadoSerializer, PermisoSerializer, VentaSerializer
+from .serializers import EmpleadoSerializer, PermisoSerializer, VentaSerializer
 
 
 class RelationalIntegrityTests(TestCase):
@@ -51,19 +54,52 @@ class RelationalIntegrityTests(TestCase):
 		self.assertIn('registros relacionados', response.data['detail'])
 		self.assertTrue(Empleado.objects.filter(pk=self.empleado.pk).exists())
 
-	def test_cliente_serializer_accepts_and_returns_employee_id(self):
-		serializer = ClienteSerializer(data={
+	def test_cliente_create_uses_authenticated_employee(self):
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(
+			id=self.empleado.pk,
+			is_authenticated=True,
+			perfil=1,
+		))
+		response = client.post('/api/clientes/', {
 			'identificacion_cliente': 900000002,
 			'nombre_cliente': 'Otro',
 			'primer_apellido_cliente': 'Cliente',
-			'identificacion_empleado': self.empleado.pk,
-		})
+			'identificacion_empleado': 999999999,
+		}, format='json')
 
-		self.assertTrue(serializer.is_valid(), serializer.errors)
-		cliente = serializer.save()
+		self.assertEqual(response.status_code, 201, response.data)
+		self.assertEqual(response.data['identificacion_empleado'], self.empleado.pk)
+		self.assertEqual(
+			Cliente.objects.get(pk=900000002).identificacion_empleado_id,
+			self.empleado.pk,
+		)
 
-		self.assertEqual(cliente.identificacion_empleado_id, self.empleado.pk)
-		self.assertEqual(serializer.data['identificacion_empleado'], self.empleado.pk)
+	def test_cliente_update_uses_authenticated_employee(self):
+		otro_empleado = Empleado.objects.create(
+			identificacion_empleado=1022143959,
+			nombre_empleado='Otro',
+			primer_apellido_empleado='Empleado',
+			correo_empleado='otro@example.com',
+			password='hash',
+			codigo_perfil_empleado=self.perfil,
+		)
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(
+			id=otro_empleado.pk,
+			is_authenticated=True,
+			perfil=1,
+		))
+		response = client.patch(
+			f'/api/clientes/{self.cliente.pk}/',
+			{'nombre_cliente': 'Actualizado', 'identificacion_empleado': self.empleado.pk},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 200, response.data)
+		self.assertEqual(response.data['identificacion_empleado'], otro_empleado.pk)
+		self.cliente.refresh_from_db()
+		self.assertEqual(self.cliente.identificacion_empleado_id, otro_empleado.pk)
 
 	def test_blank_password_preserves_existing_and_nonblank_changes_it(self):
 		password_anterior = self.empleado.password
@@ -87,6 +123,29 @@ class RelationalIntegrityTests(TestCase):
 		con_cambio.save()
 		self.assertNotEqual(self.empleado.password, password_anterior)
 		self.assertTrue(check_password('NuevaClave123!', self.empleado.password))
+
+	def test_refresh_token_rotates_with_ten_minute_lifetime(self):
+		self.assertEqual(api_settings.REFRESH_TOKEN_LIFETIME, timedelta(minutes=10))
+		self.assertTrue(api_settings.ROTATE_REFRESH_TOKENS)
+		refresh = RefreshToken.for_user(self.empleado)
+		refresh['perfil'] = self.perfil.pk
+		jti_anterior = refresh['jti']
+
+		response = APIClient().post(
+			'/api/token/refresh/',
+			{'refresh': str(refresh)},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertIn('refresh', response.data)
+		nuevo_refresh = RefreshToken(response.data['refresh'])
+		self.assertNotEqual(nuevo_refresh['jti'], jti_anterior)
+		self.assertEqual(nuevo_refresh['user_id'], str(self.empleado.pk))
+		self.assertEqual(nuevo_refresh['perfil'], self.perfil.pk)
+		nuevo_access = AccessToken(response.data['access'])
+		self.assertEqual(nuevo_access['user_id'], str(self.empleado.pk))
+		self.assertEqual(nuevo_access['perfil'], self.perfil.pk)
 
 	def test_sale_serializer_creates_details_with_foreign_key_ids(self):
 		marca = Marca.objects.create(nombre_marca='Marca')

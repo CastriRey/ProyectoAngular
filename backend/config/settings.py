@@ -55,9 +55,10 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    # El frontend renueva el access token mientras la sesión siga activa.
+    # La renovación deslizante mantiene la sesión mientras exista actividad.
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=10),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'REFRESH_TOKEN_LIFETIME': timedelta(minutes=10),
+    'ROTATE_REFRESH_TOKENS': True,
 }
 
 MIDDLEWARE = [

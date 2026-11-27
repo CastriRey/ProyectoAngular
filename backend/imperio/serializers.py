@@ -1,6 +1,9 @@
 from django.db import transaction
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth.hashers import make_password
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings
 
 from .models import Cliente, DetalleVenta, Empleado, EstadoServicio, Marca, MetodoPago, Permiso, Perfil, Producto, RelojCliente, Rol, Ruta, Servicio, TipoProducto, TipoServicio, Venta
 
@@ -9,6 +12,9 @@ class ClienteSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = Cliente
 		fields = '__all__'
+		extra_kwargs = {
+			'identificacion_empleado': {'read_only': True},
+		}
 
 
 class EmpleadoSerializer(serializers.ModelSerializer):
@@ -38,6 +44,30 @@ class EmpleadoSerializer(serializers.ModelSerializer):
 		if password:
 			instance.password = make_password(password)
 		return super().update(instance, validated_data)
+
+
+class EmpleadoTokenRefreshSerializer(TokenRefreshSerializer):
+	def validate(self, attrs):
+		refresh = self.token_class(attrs['refresh'])
+		empleado_id = refresh.payload.get(api_settings.USER_ID_CLAIM)
+		if empleado_id is None or not Empleado.objects.filter(pk=empleado_id).exists():
+			raise AuthenticationFailed('El empleado asociado al token ya no existe.')
+
+		data = {'access': str(refresh.access_token)}
+		if api_settings.ROTATE_REFRESH_TOKENS:
+			if api_settings.BLACKLIST_AFTER_ROTATION:
+				try:
+					refresh.blacklist()
+				except AttributeError:
+					pass
+
+			refresh.set_jti()
+			refresh.set_exp()
+			refresh.set_iat()
+			refresh.outstand()
+			data['refresh'] = str(refresh)
+
+		return data
 
 
 class RolSerializer(serializers.ModelSerializer):

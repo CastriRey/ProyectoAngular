@@ -47,7 +47,6 @@ export class ClientesPage {
     segundo_apellido_cliente: [''],
     correo_cliente: ['', Validators.email],
     telefono_cliente: [''],
-    identificacion_empleado: [0, [Validators.required, Validators.min(1)]],
     comentarios: [''],
   });
 
@@ -97,7 +96,7 @@ export class ClientesPage {
 
   private prepararNuevo(): void {
     this.editandoId.set(null);
-    this.form.reset({ identificacion_cliente: 0, nombre_cliente: '', primer_apellido_cliente: '', segundo_apellido_cliente: '', correo_cliente: '', telefono_cliente: '', identificacion_empleado: 0, comentarios: '' });
+    this.form.reset({ identificacion_cliente: 0, nombre_cliente: '', primer_apellido_cliente: '', segundo_apellido_cliente: '', correo_cliente: '', telefono_cliente: '', comentarios: '' });
     this.form.controls.identificacion_cliente.enable();
     this.formularioVisible.set(true);
   }

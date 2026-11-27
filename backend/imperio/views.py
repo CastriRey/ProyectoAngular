@@ -7,11 +7,13 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .models import Cliente, Empleado, EstadoServicio, Marca, MetodoPago, Permiso, Perfil, Producto, RelojCliente, Rol, Ruta, Servicio, TipoProducto, TipoServicio, Venta
 from .serializers import (
 	ClienteSerializer,
 	EmpleadoSerializer,
+	EmpleadoTokenRefreshSerializer,
 	PermisoSerializer,
 	PerfilSerializer,
 	RolSerializer,
@@ -26,6 +28,10 @@ from .serializers import (
 	RelojClienteSerializer,
 	ServicioSerializer,
 )
+
+
+class EmpleadoTokenRefreshView(TokenRefreshView):
+	serializer_class = EmpleadoTokenRefreshSerializer
 
 
 @api_view(['POST'])
@@ -107,6 +113,14 @@ class ProtectedDeleteModelViewSet(viewsets.ModelViewSet):
 class ClienteViewSet(ProtectedDeleteModelViewSet):
 	queryset = Cliente.objects.all().order_by('identificacion_cliente')
 	serializer_class = ClienteSerializer
+
+	def perform_create(self, serializer):
+		empleado = get_object_or_404(Empleado, pk=self.request.user.id)
+		serializer.save(identificacion_empleado=empleado)
+
+	def perform_update(self, serializer):
+		empleado = get_object_or_404(Empleado, pk=self.request.user.id)
+		serializer.save(identificacion_empleado=empleado)
 
 
 class EmpleadoViewSet(ProtectedDeleteModelViewSet):

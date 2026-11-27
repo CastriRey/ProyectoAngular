@@ -18,7 +18,6 @@
         <label for="segundo-apellido-cliente">Segundo apellido</label><input id="segundo-apellido-cliente" type="text" formControlName="segundo_apellido_cliente">
         <label for="correo-cliente">Correo</label><input id="correo-cliente" type="email" formControlName="correo_cliente">
         <label for="telefono-cliente">Teléfono</label><input id="telefono-cliente" type="text" formControlName="telefono_cliente">
-        <label for="empleado-cliente">Empleado responsable</label><select id="empleado-cliente" formControlName="identificacion_empleado"><option [ngValue]="0">Selecciona un empleado</option>@for (empleado of empleados(); track empleado.identificacion_empleado) { <option [ngValue]="empleado.identificacion_empleado">{{ empleado.nombre_empleado }} {{ empleado.primer_apellido_empleado }} ({{ empleado.identificacion_empleado }})</option> }</select>
         <label for="comentarios-cliente">Comentarios</label><textarea id="comentarios-cliente" rows="3" formControlName="comentarios"></textarea>
         <div><button class="button button-primary" type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button><button class="button button-secondary" type="button" (click)="cancelar()">Cancelar</button></div>
       </form>
