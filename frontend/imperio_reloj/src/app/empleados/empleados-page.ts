@@ -32,6 +32,7 @@ export class EmpleadosPage {
   protected readonly formularioVisible = signal(false);
   protected readonly editandoId = signal<number | null>(null);
   protected readonly error = signal('');
+  protected readonly success = signal('');
   protected readonly busqueda = signal('');
   protected readonly empleadosFiltrados = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
@@ -53,6 +54,8 @@ export class EmpleadosPage {
   });
 
   constructor() {
+    const mensajeExito = this.router.getCurrentNavigation()?.extras.state?.['empleadoSuccess'];
+    if (typeof mensajeExito === 'string') this.success.set(mensajeExito);
     this.cargarEmpleados();
     const id = this.route.snapshot.paramMap.get('id');
     if (this.route.snapshot.url[0]?.path === 'nuevo') this.nuevo();
@@ -82,15 +85,20 @@ export class EmpleadosPage {
   }
 
   protected nuevo(): void {
+    this.error.set('');
+    this.success.set('');
     this.editandoId.set(null);
     this.form.reset({ identificacion_empleado: 0, nombre_empleado: '', primer_apellido_empleado: '', segundo_apellido_empleado: '', correo_empleado: '', telefono_empleado: '', direccion_empleado: '', password: '', codigo_perfil_empleado: 1 });
     this.form.controls.identificacion_empleado.enable();
     this.form.controls.password.setValidators(Validators.required);
+    this.form.controls.password.updateValueAndValidity();
     this.formularioVisible.set(true);
     void this.router.navigate(['/empleados/nuevo']);
   }
 
   protected editar(empleado: Empleado): void {
+    this.error.set('');
+    this.success.set('');
     this.editandoId.set(empleado.identificacion_empleado);
     this.cargarEnFormulario(empleado);
     this.formularioVisible.set(true);
@@ -102,36 +110,65 @@ export class EmpleadosPage {
 
   private cargarEnFormulario(empleado: Empleado): void {
     this.form.patchValue({ ...empleado, password: '' });
+    this.form.controls.password.clearValidators();
+    this.form.controls.password.updateValueAndValidity();
   }
 
   protected guardar(): void {
-    if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set(formValidationMessage(this.form)); return; }
+    if (this.form.invalid) {
+      this.success.set('');
+      this.form.markAllAsTouched();
+      this.error.set(formValidationMessage(this.form));
+      return;
+    }
     this.guardando.set(true);
+    this.error.set('');
+    this.success.set('');
+    const creando = this.editandoId() === null;
     const datos = this.form.getRawValue();
-    const request = this.editandoId() === null
+    const request = creando
       ? this.service.crearEmpleado(datos)
       : this.service.actualizarEmpleado(this.editandoId()!, datos);
     request.subscribe({
-      next: () => this.cancelar(),
-      error: (respuesta) => { this.error.set(apiErrorMessage(respuesta.error, 'No se pudo guardar el empleado.')); this.guardando.set(false); },
+      next: () => {
+        const mensaje = creando ? 'Empleado creado correctamente.' : 'Cambios del empleado guardados correctamente.';
+        this.cancelar(mensaje);
+      },
+      error: (respuesta) => {
+        this.error.set(apiErrorMessage(respuesta.error, 'No se pudo guardar el empleado.'));
+        this.guardando.set(false);
+      },
     });
   }
 
   protected eliminar(empleado: Empleado): void {
     if (!confirm(`¿Eliminar a ${empleado.nombre_empleado} ${empleado.primer_apellido_empleado}?`)) return;
+    this.error.set('');
+    this.success.set('');
     this.service.eliminarEmpleado(empleado.identificacion_empleado).subscribe({
-      next: () => this.cargarEmpleados(),
-      error: (respuesta) => this.error.set(apiErrorMessage(respuesta.error, 'No se pudo eliminar el empleado.')),
+      next: () => {
+        this.success.set('Empleado eliminado correctamente.');
+        this.cargarEmpleados();
+      },
+      error: (respuesta) => {
+        this.error.set(apiErrorMessage(respuesta.error, 'No se pudo eliminar el empleado.'));
+      },
     });
   }
 
-  protected cancelar(): void {
+  protected cancelar(mensajeExito?: string): void {
+    this.error.set('');
+    this.success.set(mensajeExito ?? '');
     this.formularioVisible.set(false);
     this.editandoId.set(null);
     this.guardando.set(false);
     this.form.controls.password.clearValidators();
     this.form.controls.password.updateValueAndValidity();
-    void this.router.navigate(['/empleados']);
+    if (mensajeExito) {
+      void this.router.navigate(['/empleados'], { state: { empleadoSuccess: mensajeExito } });
+    } else {
+      void this.router.navigate(['/empleados']);
+    }
     this.cargarEmpleados();
   }
 }

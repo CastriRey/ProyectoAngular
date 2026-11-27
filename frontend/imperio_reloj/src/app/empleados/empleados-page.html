@@ -9,6 +9,7 @@
     <button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-person-plus-fill" aria-hidden="true"></i> Nuevo Empleado</button>
   </header>
 
+  @if (success()) { <p class="success-alert" role="status" aria-live="polite">{{ success() }}</p> }
   @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
 
   @if (formularioVisible()) {
@@ -31,6 +32,7 @@
         <input id="direccion-empleado" type="text" formControlName="direccion_empleado">
         <label for="password-empleado">Contraseña {{ editandoId() ? '(opcional al editar)' : '' }}</label>
         <input id="password-empleado" type="password" formControlName="password" autocomplete="new-password">
+        <small class="employee-password-hint">{{ editandoId() ? 'Déjala en blanco para conservar la contraseña actual. Escribe una nueva solo si quieres cambiarla.' : 'La contraseña es obligatoria al crear un empleado.' }}</small>
         <label for="perfil-empleado">Perfil</label>
         <select id="perfil-empleado" formControlName="codigo_perfil_empleado"><option [ngValue]="0">Selecciona un perfil</option>@for (perfil of perfiles(); track perfil.codigo_perfil) { <option [ngValue]="perfil.codigo_perfil">{{ perfil.nombre_perfil }}</option> }</select>
         <div>

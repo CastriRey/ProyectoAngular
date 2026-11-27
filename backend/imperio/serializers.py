@@ -13,7 +13,7 @@ class ClienteSerializer(serializers.ModelSerializer):
 
 class EmpleadoSerializer(serializers.ModelSerializer):
 	# La contraseña nunca se devuelve en las respuestas JSON.
-	password = serializers.CharField(write_only=True, required=False)
+	password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 	perfil_nombre = serializers.SerializerMethodField()
 
 	class Meta:

@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -19,7 +20,7 @@ from .models import (
 	TipoProducto,
 	Venta,
 )
-from .serializers import ClienteSerializer, PermisoSerializer, VentaSerializer
+from .serializers import ClienteSerializer, EmpleadoSerializer, PermisoSerializer, VentaSerializer
 
 
 class RelationalIntegrityTests(TestCase):
@@ -63,6 +64,29 @@ class RelationalIntegrityTests(TestCase):
 
 		self.assertEqual(cliente.identificacion_empleado_id, self.empleado.pk)
 		self.assertEqual(serializer.data['identificacion_empleado'], self.empleado.pk)
+
+	def test_blank_password_preserves_existing_and_nonblank_changes_it(self):
+		password_anterior = self.empleado.password
+		sin_cambio = EmpleadoSerializer(
+			self.empleado,
+			data={'password': ''},
+			partial=True,
+		)
+
+		self.assertTrue(sin_cambio.is_valid(), sin_cambio.errors)
+		sin_cambio.save()
+		self.assertEqual(self.empleado.password, password_anterior)
+
+		con_cambio = EmpleadoSerializer(
+			self.empleado,
+			data={'password': 'NuevaClave123!'},
+			partial=True,
+		)
+
+		self.assertTrue(con_cambio.is_valid(), con_cambio.errors)
+		con_cambio.save()
+		self.assertNotEqual(self.empleado.password, password_anterior)
+		self.assertTrue(check_password('NuevaClave123!', self.empleado.password))
 
 	def test_sale_serializer_creates_details_with_foreign_key_ids(self):
 		marca = Marca.objects.create(nombre_marca='Marca')
