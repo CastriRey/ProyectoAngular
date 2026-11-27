@@ -16,7 +16,7 @@ export class ServiciosService {
   obtenerTipos(): Observable<TipoServicioOption[]> { return this.http.get<TipoServicioOption[]>(`${this.apiUrl}/tipos-servicio/`); }
   obtenerEstados(): Observable<EstadoServicioOption[]> { return this.http.get<EstadoServicioOption[]>(`${this.apiUrl}/estados-servicio/`); }
   obtenerRelojes(): Observable<RelojCliente[]> { return this.http.get<RelojCliente[]>(`${this.apiUrl}/relojes-clientes/`); }
-  crearServicio(servicio: Omit<Servicio, 'codigo_servicio' | 'tecnico_nombre' | 'tipo_servicio_nombre' | 'estado_servicio_nombre' | 'reloj_cliente_nombre' | 'cliente_nombre'>): Observable<Servicio> { return this.http.post<Servicio>(`${this.apiUrl}/servicios/`, servicio); }
-  actualizarServicio(id: number, servicio: Partial<Servicio>): Observable<Servicio> { return this.http.put<Servicio>(`${this.apiUrl}/servicios/${id}/`, servicio); }
+  crearServicio(servicio: Omit<Servicio, 'codigo_servicio' | 'codigo_detalle_venta' | 'tecnico_nombre' | 'tipo_servicio_nombre' | 'estado_servicio_nombre' | 'reloj_cliente_nombre' | 'cliente_nombre' | 'cliente_id' | 'factura_venta_id'>): Observable<Servicio> { return this.http.post<Servicio>(`${this.apiUrl}/servicios/`, servicio); }
+  actualizarServicio(id: number, servicio: Partial<Omit<Servicio, 'codigo_detalle_venta' | 'tecnico_nombre' | 'tipo_servicio_nombre' | 'estado_servicio_nombre' | 'reloj_cliente_nombre' | 'cliente_nombre' | 'cliente_id' | 'factura_venta_id'>>): Observable<Servicio> { return this.http.put<Servicio>(`${this.apiUrl}/servicios/${id}/`, servicio); }
   eliminarServicio(id: number): Observable<void> { return this.http.delete<void>(`${this.apiUrl}/servicios/${id}/`); }
 }

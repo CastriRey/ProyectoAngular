@@ -30,6 +30,7 @@ const FIELD_LABELS: Record<string, string> = {
 const SELECTION_VALIDATION_MESSAGES: Record<string, string> = {
   identificacion_cliente_venta: 'No se ha seleccionado un cliente.',
   identificacion_empleado_venta: 'No se ha seleccionado un empleado para esta venta.',
+  codigo_reloj_cliente: 'No se ha seleccionado un reloj de cliente.',
   codigo_metodo_pago: 'No se ha seleccionado un método de pago.',
 };
 

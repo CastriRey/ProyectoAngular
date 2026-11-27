@@ -338,6 +338,7 @@ class RelojClienteSerializer(serializers.ModelSerializer):
 
 class ServicioSerializer(serializers.ModelSerializer):
 	cliente_id = serializers.SerializerMethodField()
+	factura_venta_id = serializers.SerializerMethodField()
 	tecnico_nombre = serializers.SerializerMethodField()
 	tipo_servicio_nombre = serializers.SerializerMethodField()
 	estado_servicio_nombre = serializers.SerializerMethodField()
@@ -347,10 +348,14 @@ class ServicioSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = Servicio
 		fields = '__all__'
-		read_only_fields = ('cliente_id', 'tecnico_nombre', 'tipo_servicio_nombre', 'estado_servicio_nombre', 'reloj_cliente_nombre', 'cliente_nombre')
+		read_only_fields = ('cliente_id', 'factura_venta_id', 'tecnico_nombre', 'tipo_servicio_nombre', 'estado_servicio_nombre', 'reloj_cliente_nombre', 'cliente_nombre')
 
 	def get_cliente_id(self, servicio):
 		return servicio.codigo_reloj_cliente.codigo_cliente_id
+
+	def get_factura_venta_id(self, servicio):
+		detalle = servicio.codigo_detalle_venta
+		return detalle.codigo_venta_id if detalle else None
 
 	def get_tecnico_nombre(self, servicio):
 		empleado = servicio.codigo_tecnico

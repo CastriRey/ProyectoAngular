@@ -9,21 +9,9 @@
 .sales-secondary-label { display: block; margin-top: 18px; margin-bottom: 8px; color: #1f2937; font-weight: 700; }
 .legacy-muted { margin: 0 0 8px; color: #6b7280; }
 .legacy-section-body select, .legacy-section-body input:not([type=checkbox]) { width: 100%; min-height: 42px; box-sizing: border-box; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; color: #1f2937; font: inherit; }
-.client-search-wrapper, .product-search-wrapper { position: relative; }
-.client-search-wrapper.autocomplete-open, .product-search-wrapper.autocomplete-open { z-index: 40; }
-.client-search-wrapper > label, .product-search-wrapper > label { display: block; margin-bottom: 8px; color: #1f2937; font-weight: 700; }
-.client-search-input, .product-search-input { display: flex; width: 100%; }
-.client-search-input input, .product-search-input input { min-width: 0; flex: 1; border-radius: 6px 0 0 6px; }
 .client-search-input button { border-radius: 0 6px 6px 0; white-space: nowrap; }
-.sales-autocomplete-list { position: absolute; z-index: 30; top: 100%; left: 0; width: 100%; max-height: 300px; margin: 4px 0 0; padding: 0; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 8px; background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.12); list-style: none; }
-.sales-autocomplete-list li + li { border-top: 1px solid #eef0f2; }
-.sales-autocomplete-option { display: flex; width: 100%; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 11px 14px; border: 0; background: #fff; color: #1f2937; text-align: left; cursor: pointer; }
-.sales-autocomplete-option:hover, .sales-autocomplete-option:focus-visible { background: #f1f3f5; outline: none; }
-.sales-autocomplete-option strong, .sales-autocomplete-option small { display: block; }
-.sales-autocomplete-option strong { color: #0f172a; font-weight: 600; }
-.sales-autocomplete-option small { margin-top: 3px; color: #6c757d; font-size: .8rem; }
+.sales-autocomplete-option { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .product-option-meta { flex: 0 0 auto; text-align: right; }
-.sales-autocomplete-empty { padding: 12px 14px; color: #6c757d; font-size: .88rem; font-style: italic; }
 .cliente-info { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; margin-top: 24px; padding: 16px; border-radius: 8px; background: #f8f9fa; }
 .cliente-info.activo { border: 2px solid #28a745; background: #d4edda; }
 .cliente-info span { display: block; }

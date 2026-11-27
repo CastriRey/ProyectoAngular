@@ -12,6 +12,8 @@ export interface Servicio {
   estado_servicio_nombre?: string;
   reloj_cliente_nombre?: string;
   cliente_nombre?: string;
+  cliente_id?: number;
+  factura_venta_id?: number | null;
 }
 
 export interface RelojCliente {

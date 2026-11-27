@@ -2,26 +2,175 @@
 
 <main class="page-main services-page">
   <header class="page-header">
-    <div><h1><i class="bi bi-tools" aria-hidden="true"></i> {{ finalizados() ? 'Servicios Entregados' : 'Servicios' }}</h1><p>{{ finalizados() ? 'Consulta los servicios técnicos terminados.' : 'Gestiona los servicios técnicos registrados.' }}</p></div>
-    <div class="services-header-actions"><button class="button button-primary" type="button" (click)="finalizados.set(!finalizados()); cargarDatos()"><i class="bi bi-check2-square" aria-hidden="true"></i> {{ finalizados() ? 'Todos los servicios' : 'Entregados' }}</button><button class="button button-success" type="button" (click)="nuevo()"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo servicio</button></div>
+    <div>
+      <h1><i class="bi bi-tools" aria-hidden="true"></i> {{ finalizados() ? 'Servicios Entregados' : 'Servicios' }}</h1>
+      <p>{{ finalizados() ? 'Consulta los servicios técnicos terminados.' : 'Gestiona los servicios técnicos registrados.' }}</p>
+    </div>
+    <div class="services-header-actions">
+      @if (finalizados()) {
+        <button class="button button-secondary" type="button" (click)="finalizados.set(false); cargarDatos()">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a servicios activos
+        </button>
+      } @else {
+        <button class="button button-primary" type="button" (click)="finalizados.set(true); cargarDatos()">
+          <i class="bi bi-check2-square" aria-hidden="true"></i> Entregados
+        </button>
+        <button class="button button-success" type="button" (click)="nuevo()">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo servicio
+        </button>
+      }
+    </div>
   </header>
 
   @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
 
   @if (formularioVisible()) {
-    <section class="content-card service-form-card"><h2>{{ editandoId() ? 'Editar servicio' : 'Nuevo servicio' }}</h2><form class="data-form service-form" [formGroup]="form" (ngSubmit)="guardar()">
-      @if (relojes().length === 0) { <p class="service-data-warning" role="alert"><i class="bi bi-info-circle" aria-hidden="true"></i> No hay relojes de clientes registrados. Registra primero un reloj para poder asociarlo al servicio.</p> }
-      <label for="tecnico-servicio">Técnico</label><select id="tecnico-servicio" formControlName="codigo_tecnico"><option [ngValue]="0">Selecciona un técnico</option>@for (empleado of empleados(); track empleado.identificacion_empleado) { <option [ngValue]="empleado.identificacion_empleado">{{ empleado.identificacion_empleado }} - {{ empleado.nombre_empleado }} {{ empleado.primer_apellido_empleado }}</option> }</select>
-      <label for="tipo-servicio">Tipo de servicio</label><select id="tipo-servicio" formControlName="codigo_tipo_servicio"><option [ngValue]="0">Selecciona un tipo</option>@for (tipo of tipos(); track tipo.codigo_tipo_servicio) { <option [ngValue]="tipo.codigo_tipo_servicio">{{ tipo.nombre_tipo_servicio }}</option> }</select>
-      <label for="estado-servicio">Estado</label><select id="estado-servicio" formControlName="codigo_estado_servicio"><option [ngValue]="0">Selecciona un estado</option>@for (estado of estados(); track estado.codigo_estado_servicio) { <option [ngValue]="estado.codigo_estado_servicio">{{ estado.nombre_estado_reparacion }}</option> }</select>
-      <label for="reloj-servicio">Reloj del cliente</label><select id="reloj-servicio" formControlName="codigo_reloj_cliente"><option [ngValue]="0">Selecciona un reloj</option>@for (reloj of relojes(); track reloj.codigo_reloj_cliente) { <option [ngValue]="reloj.codigo_reloj_cliente">{{ reloj.codigo_reloj_cliente }} - {{ reloj.marca_nombre || 'Marca' }} {{ reloj.modelo }} ({{ reloj.cliente_nombre || 'Cliente' }})</option> }</select>
-      <label for="fecha-servicio">Fecha del servicio</label><input id="fecha-servicio" type="datetime-local" formControlName="fecha_servicio">
-      <label for="detalle-venta-servicio">Código de detalle de venta</label><input id="detalle-venta-servicio" type="number" min="1" formControlName="codigo_detalle_venta">
-      <label for="descripcion-falla">Descripción de la falla</label><textarea id="descripcion-falla" rows="4" formControlName="descripcion_falla"></textarea>
-      <div><button class="button button-primary" type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button><button class="button button-secondary" type="button" (click)="cancelar()">Cancelar</button></div>
-    </form></section>
+    <section class="content-card service-form-card">
+      <h2>{{ editandoId() ? 'Editar servicio' : 'Nuevo servicio' }}</h2>
+      <form class="data-form service-form" [formGroup]="form" (ngSubmit)="guardar()">
+        @if (relojes().length === 0) {
+          <p class="service-data-warning" role="alert">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            No hay relojes de clientes registrados. Registra primero un reloj para poder asociarlo al servicio.
+          </p>
+        }
+        <label for="tecnico-servicio">Técnico</label>
+        <select id="tecnico-servicio" formControlName="codigo_tecnico">
+          <option [ngValue]="0">Selecciona un técnico</option>
+          @for (empleado of empleados(); track empleado.identificacion_empleado) {
+            <option [ngValue]="empleado.identificacion_empleado">{{ empleado.identificacion_empleado }} - {{ empleado.nombre_empleado }} {{ empleado.primer_apellido_empleado }}</option>
+          }
+        </select>
+        <label for="tipo-servicio">Tipo de servicio</label>
+        <select id="tipo-servicio" formControlName="codigo_tipo_servicio">
+          <option [ngValue]="0">Selecciona un tipo</option>
+          @for (tipo of tipos(); track tipo.codigo_tipo_servicio) {
+            <option [ngValue]="tipo.codigo_tipo_servicio">{{ tipo.nombre_tipo_servicio }}</option>
+          }
+        </select>
+        <label for="estado-servicio">Estado</label>
+        <select id="estado-servicio" formControlName="codigo_estado_servicio">
+          <option [ngValue]="0">Selecciona un estado</option>
+          @for (estado of estados(); track estado.codigo_estado_servicio) {
+            <option [ngValue]="estado.codigo_estado_servicio">{{ estado.nombre_estado_reparacion }}</option>
+          }
+        </select>
+        <label for="reloj-servicio">Reloj del cliente</label>
+        <div class="service-watch-search-wrapper" [class.autocomplete-open]="mostrarRelojes()" (focusout)="cerrarDropdownReloj($event)">
+          <div class="service-watch-search-input">
+            <input id="reloj-servicio" type="text" [value]="busquedaReloj()" (input)="actualizarBusquedaReloj($event)" (focus)="mostrarRelojes.set(true)" (keydown.enter)="$event.preventDefault(); mostrarRelojes.set(true)" placeholder="Ej: código, modelo, marca o cliente..." autocomplete="off">
+            <span class="service-watch-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
+          </div>
+          @if (mostrarRelojes()) {
+            <ul class="service-watch-autocomplete-list" aria-label="Relojes encontrados">
+              @for (reloj of relojesCoincidentes(); track reloj.codigo_reloj_cliente) {
+                <li>
+                  <button type="button" class="service-watch-autocomplete-option" (click)="seleccionarReloj(reloj)">
+                    <strong>{{ reloj.codigo_reloj_cliente }} - {{ reloj.marca_nombre || 'Sin marca' }} {{ reloj.modelo }}</strong>
+                    <small>Cliente #{{ reloj.codigo_cliente }} - {{ reloj.cliente_nombre || 'Cliente' }}</small>
+                  </button>
+                </li>
+              } @empty {
+                <li class="service-watch-autocomplete-empty" role="status">{{ busquedaReloj().trim() ? 'No se encontraron relojes.' : 'No hay relojes registrados.' }}</li>
+              }
+            </ul>
+          }
+        </div>
+        <input type="hidden" formControlName="codigo_reloj_cliente">
+        <label for="fecha-servicio">Fecha del servicio</label>
+        <input id="fecha-servicio" type="datetime-local" formControlName="fecha_servicio">
+        <label for="descripcion-falla">Descripción de la falla</label>
+        <textarea id="descripcion-falla" rows="4" formControlName="descripcion_falla"></textarea>
+        <div>
+          <button class="button button-primary" type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+          <button class="button button-secondary" type="button" (click)="cancelar()">Cancelar</button>
+        </div>
+      </form>
+    </section>
   } @else {
-    <section class="services-search-card"><div class="services-search-box"><span class="services-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span><input type="search" placeholder="Buscar por técnico, tipo, estado, reloj o código..." [value]="busqueda()" (input)="actualizarBusqueda($event)"></div></section>
-    @if (cargando()) { <section class="content-card empty-state">Cargando servicios...</section> } @else { <section class="content-card list-card"><div class="table-wrapper"><table class="data-table services-table"><thead><tr><th>Código</th><th>Técnico</th><th>Cliente</th><th>Tipo</th><th>Estado</th><th>Reloj</th><th>Fecha</th><th>Descripción</th><th>Acciones</th></tr></thead><tbody>@for (servicio of serviciosFiltrados(); track servicio.codigo_servicio) { <tr><td><strong>{{ servicio.codigo_servicio }}</strong></td><td>{{ servicio.tecnico_nombre }}</td><td>{{ servicio.cliente_nombre }}</td><td>{{ servicio.tipo_servicio_nombre }}</td><td>{{ servicio.estado_servicio_nombre }}</td><td>{{ servicio.reloj_cliente_nombre }}</td><td>{{ servicio.fecha_servicio | date:'dd/MM/yyyy' }}</td><td class="service-description">{{ servicio.descripcion_falla }}</td><td class="actions-cell">@if (permissionService.puede('/servicios/', 'modificar')) { <button class="edit-action" type="button" (click)="editar(servicio)" aria-label="Editar servicio"><i class="bi bi-pencil-square" aria-hidden="true"></i></button> } @if (permissionService.puede('/servicios/', 'eliminar')) { <button class="delete-action" type="button" (click)="eliminar(servicio)" aria-label="Eliminar servicio"><i class="bi bi-trash" aria-hidden="true"></i></button> }</td></tr> } @empty { <tr><td colspan="9">No hay servicios registrados.</td></tr> }</tbody></table></div></section> }
+    <section class="services-search-card">
+      <div class="services-search-box">
+        <span class="services-search-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" placeholder="Buscar por cliente, identificación, técnico, tipo o código..." [value]="busqueda()" (input)="actualizarBusqueda($event)">
+      </div>
+    </section>
+
+    @if (cargando()) {
+      <section class="content-card empty-state"><p>Cargando servicios...</p></section>
+    } @else {
+      <section class="content-card list-card services-table-card">
+        @if (serviciosFiltrados().length > 0) {
+          <div class="table-wrapper">
+            <table class="data-table services-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Cliente</th>
+                  <th>Identificación</th>
+                  <th>Técnico</th>
+                  <th>Tipo</th>
+                  <th>Estado</th>
+                  <th class="text-center">Factura</th>
+                  <th>Fecha del servicio</th>
+                  <th>Descripción</th>
+                  @if (!finalizados()) { <th class="actions-column">Acciones</th> }
+                </tr>
+              </thead>
+              <tbody>
+                @for (servicio of serviciosFiltrados(); track servicio.codigo_servicio) {
+                  <tr>
+                    <td><span class="service-code">{{ servicio.codigo_servicio }}</span></td>
+                    <td><span class="service-client">{{ servicio.cliente_nombre }}</span></td>
+                    <td><span class="service-identification">{{ servicio.cliente_id }}</span></td>
+                    <td><span class="service-technician">{{ servicio.tecnico_nombre }}</span></td>
+                    <td>
+                      <span class="service-type-badge"><i class="bi bi-tag" aria-hidden="true"></i>{{ servicio.tipo_servicio_nombre }}</span>
+                    </td>
+                    <td>
+                      <span class="service-status-badge" [class.service-status-delivered]="esEntregado(servicio)">
+                        <span class="service-status-dot"></span>{{ servicio.estado_servicio_nombre }}
+                      </span>
+                    </td>
+                    <td class="text-center">
+                      @if (servicio.factura_venta_id && permissionService.puede('/ventas/', 'consultar')) {
+                        <a class="service-invoice-link" [routerLink]="['/ventas', servicio.factura_venta_id]">
+                          <i class="bi bi-receipt" aria-hidden="true"></i> Ver factura
+                        </a>
+                      } @else {
+                        <span class="service-empty-value">-</span>
+                      }
+                    </td>
+                    <td><span class="service-date">{{ servicio.fecha_servicio | date:'dd/MM/yyyy HH:mm' }}</span></td>
+                    <td>
+                      <div class="service-description" [title]="servicio.descripcion_falla">{{ servicio.descripcion_falla }}</div>
+                    </td>
+                    @if (!finalizados()) {
+                      <td class="actions-cell">
+                        @if (!esEntregado(servicio) && permissionService.puede('/servicios/', 'modificar')) {
+                          <button class="edit-action" type="button" (click)="editar(servicio)" aria-label="Editar servicio">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                          </button>
+                        }
+                        @if (!esEntregado(servicio) && permissionService.puede('/servicios/', 'eliminar')) {
+                          <button class="delete-action" type="button" (click)="eliminar(servicio)" aria-label="Eliminar servicio">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                          </button>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="services-empty-state">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            <h2>{{ finalizados() ? 'No hay servicios entregados' : 'No hay servicios registrados' }}</h2>
+            <p>Prueba otra búsqueda o revisa los servicios activos.</p>
+          </div>
+        }
+      </section>
+    }
   }
 </main>

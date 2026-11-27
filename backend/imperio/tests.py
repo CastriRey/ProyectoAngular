@@ -13,14 +13,18 @@ from .models import (
 	Cliente,
 	DetalleVenta,
 	Empleado,
+	EstadoServicio,
 	Marca,
 	MetodoPago,
 	Perfil,
 	Permiso,
 	Producto,
+	RelojCliente,
 	Rol,
 	Ruta,
+	Servicio,
 	TipoProducto,
+	TipoServicio,
 	Venta,
 )
 from .serializers import EmpleadoSerializer, PermisoSerializer, VentaSerializer
@@ -100,6 +104,41 @@ class RelationalIntegrityTests(TestCase):
 		self.assertEqual(response.data['identificacion_empleado'], otro_empleado.pk)
 		self.cliente.refresh_from_db()
 		self.assertEqual(self.cliente.identificacion_empleado_id, otro_empleado.pk)
+
+	def test_delivered_service_cannot_be_updated(self):
+		marca = Marca.objects.create(nombre_marca='Marca')
+		reloj = RelojCliente.objects.create(
+			codigo_cliente=self.cliente,
+			codigo_marca=marca,
+			modelo='Reloj',
+		)
+		tipo = TipoServicio.objects.create(nombre_tipo_servicio='Reparación')
+		estado = EstadoServicio.objects.create(nombre_estado_reparacion='Entregado')
+		servicio = Servicio.objects.create(
+			codigo_tecnico=self.empleado,
+			codigo_tipo_servicio=tipo,
+			codigo_estado_servicio=estado,
+			codigo_reloj_cliente=reloj,
+			fecha_servicio=timezone.now(),
+			descripcion_falla='Falla original',
+		)
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(
+			id=self.empleado.pk,
+			is_authenticated=True,
+			perfil=1,
+		))
+
+		response = client.patch(
+			f'/api/servicios/{servicio.pk}/',
+			{'descripcion_falla': 'Falla modificada'},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 400)
+		self.assertIn('ya fue entregado', response.data['detail'])
+		servicio.refresh_from_db()
+		self.assertEqual(servicio.descripcion_falla, 'FALLA ORIGINAL')
 
 	def test_blank_password_preserves_existing_and_nonblank_changes_it(self):
 		password_anterior = self.empleado.password

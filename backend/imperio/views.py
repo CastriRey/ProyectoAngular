@@ -207,3 +207,11 @@ class RelojClienteViewSet(ProtectedDeleteModelViewSet):
 class ServicioViewSet(ProtectedDeleteModelViewSet):
 	queryset = Servicio.objects.all().order_by('-fecha_servicio', '-codigo_servicio')
 	serializer_class = ServicioSerializer
+
+	def perform_update(self, serializer):
+		servicio = serializer.instance
+		if 'entreg' in servicio.codigo_estado_servicio.nombre_estado_reparacion.casefold():
+			raise ValidationError(
+				{'detail': 'No se puede modificar un servicio que ya fue entregado.'}
+			)
+		serializer.save()
