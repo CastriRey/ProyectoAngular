@@ -189,6 +189,65 @@ class RelationalIntegrityTests(TestCase):
 		self.assertGreater(producto.ultima_actualizacion_producto, fecha_antigua)
 		self.assertNotEqual(producto.ultima_actualizacion_producto.isoformat(), injected_timestamp)
 
+	def test_catalog_records_can_be_updated(self):
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(is_authenticated=True, perfil=1))
+		casos = (
+			(Marca, 'marcas', 'nombre_marca', {'nombre_marca': 'Marca actualizada'}),
+			(MetodoPago, 'metodos-pago', 'nombre_metodo_pago', {'nombre_metodo_pago': 'Transferencia'}),
+			(TipoServicio, 'tipos-servicio', 'nombre_tipo_servicio', {'nombre_tipo_servicio': 'Cambio de pila'}),
+			(EstadoServicio, 'estados-servicio', 'nombre_estado_reparacion', {'nombre_estado_reparacion': 'En proceso'}),
+		)
+
+		for modelo, ruta, campo_nombre, datos in casos:
+			registro = modelo.objects.create(**{campo_nombre: 'Original'})
+			response = client.put(f'/api/{ruta}/{registro.pk}/', datos, format='json')
+
+			self.assertEqual(response.status_code, 200, response.data)
+			registro.refresh_from_db()
+			self.assertEqual(getattr(registro, campo_nombre), next(iter(datos.values())).upper())
+
+	def test_catalog_records_with_references_cannot_be_deleted(self):
+		marca = Marca.objects.create(nombre_marca='Marca')
+		metodo_pago = MetodoPago.objects.create(nombre_metodo_pago='Efectivo')
+		tipo_servicio = TipoServicio.objects.create(nombre_tipo_servicio='Reparacion')
+		estado_servicio = EstadoServicio.objects.create(nombre_estado_reparacion='Recibido')
+		reloj = RelojCliente.objects.create(
+			codigo_cliente=self.cliente,
+			codigo_marca=marca,
+			modelo='Reloj',
+		)
+		Venta.objects.create(
+			identificacion_cliente_venta=self.cliente,
+			identificacion_empleado_venta=self.empleado,
+			total_venta='0.00',
+			fecha_venta=timezone.now(),
+			codigo_metodo_pago=metodo_pago,
+		)
+		Servicio.objects.create(
+			codigo_tecnico=self.empleado,
+			codigo_tipo_servicio=tipo_servicio,
+			codigo_estado_servicio=estado_servicio,
+			codigo_reloj_cliente=reloj,
+			fecha_servicio=timezone.now(),
+			descripcion_falla='Falla de prueba',
+		)
+		client = APIClient()
+		client.force_authenticate(user=SimpleNamespace(is_authenticated=True, perfil=1))
+		casos = (
+			('marcas', marca),
+			('metodos-pago', metodo_pago),
+			('tipos-servicio', tipo_servicio),
+			('estados-servicio', estado_servicio),
+		)
+
+		for ruta, registro in casos:
+			response = client.delete(f'/api/{ruta}/{registro.pk}/')
+
+			self.assertEqual(response.status_code, 400, response.data)
+			self.assertIn('registros relacionados', response.data['detail'])
+			self.assertTrue(type(registro).objects.filter(pk=registro.pk).exists())
+
 	def test_blank_password_preserves_existing_and_nonblank_changes_it(self):
 		password_anterior = self.empleado.password
 		sin_cambio = EmpleadoSerializer(
